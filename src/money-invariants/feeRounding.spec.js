@@ -41,6 +41,18 @@ describe('money invariant: cover-fees amount shown to the donor', () => {
     );
   });
 
+  it.each([
+    [100, '$1.02'],
+    [2500, '$25.60'],
+    [10000, '$102.41'],
+    [123456, '$1,264.27'],
+  ])('shows known server amounts: %i cents becomes %s', (cents, expected) => {
+    expect(formatCents(serverAmountWithFeesCents(cents))).toEqual(expected);
+    $ctrl.setAmount(centsToDollars(cents));
+
+    expect($ctrl.itemConfig.priceWithFees).toEqual(expected);
+  });
+
   it('is never less than the gift and never adds more than the 2.35% fee plus a cent', () => {
     fc.assert(
       fc.property(giftCents, (cents) => {

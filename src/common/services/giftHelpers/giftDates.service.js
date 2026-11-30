@@ -14,21 +14,22 @@ export function possibleTransactionDays(month, nextDrawDate) {
 }
 
 export function possibleTransactionMonths(nextDrawDate) {
-  const firstMonthHasDays =
-    possibleTransactionDays(moment.utc(nextDrawDate).month() + 1, nextDrawDate)
-      .length > 0;
-  nextDrawDate = moment.utc(nextDrawDate);
-  nextDrawDate.set('date', 1);
+  const firstDrawMonth = moment.max(moment.utc(), moment.utc(nextDrawDate));
+  firstDrawMonth.set('date', 1);
 
   const months = [];
   for (let i = 0; i < 12; i++) {
-    months.push(nextDrawDate.format('YYYY-MM-DD'));
+    months.push(firstDrawMonth.format('YYYY-MM-DD'));
 
-    nextDrawDate.add(1, 'months');
+    firstDrawMonth.add(1, 'months');
   }
 
-  // The day picker only knows the month number, so drop the empty month rather than add the same month next year
-  return firstMonthHasDays ? months : months.slice(1);
+  // The day picker only knows the month number, so drop an empty month rather than add the same month next year
+  return months.filter(
+    (month) =>
+      possibleTransactionDays(moment.utc(month).month() + 1, nextDrawDate)
+        .length > 0,
+  );
 }
 
 // Generate a string of 4 months based on transactionDay and nextDrawDate

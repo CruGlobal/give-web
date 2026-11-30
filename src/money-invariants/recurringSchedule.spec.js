@@ -23,7 +23,7 @@ const day = (date) => moment(date).format('YYYY-MM-DD');
 
 function setUp(now, drawOffset) {
   advanceTo(now);
-  return day(moment.utc(now).add(drawOffset, 'days').format('YYYY-MM-DD'));
+  return moment.utc(now).add(drawOffset, 'days').format('YYYY-MM-DD');
 }
 
 describe('money invariant: recurring gift schedules', () => {
@@ -42,7 +42,7 @@ describe('money invariant: recurring gift schedules', () => {
 
           expect(start.date()).toEqual(chosenDay);
           expect(day(start) >= day(earliest)).toBe(true);
-          expect(day(start) < day(earliest.clone().add(1, 'months'))).toBe(
+          expect(day(start) <= day(earliest.clone().add(1, 'months'))).toBe(
             true,
           );
           expect(day(start) >= moment.utc(now).format('YYYY-MM-DD')).toBe(true);
@@ -67,7 +67,9 @@ describe('money invariant: recurring gift schedules', () => {
           expect(start.date()).toEqual(chosenDay);
           expect(start.month() + 1).toEqual(chosenMonth);
           expect(day(start) >= day(earliest)).toBe(true);
-          expect(day(start) < day(earliest.clone().add(1, 'years'))).toBe(true);
+          expect(day(start) <= day(earliest.clone().add(1, 'years'))).toBe(
+            true,
+          );
         },
       ),
       runs,

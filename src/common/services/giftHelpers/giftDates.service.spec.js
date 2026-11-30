@@ -61,6 +61,12 @@ describe('giftDates service', () => {
       ]);
     });
 
+    it('should offer only the 28th on the 28th', () => {
+      expect(giftDates.possibleTransactionDays('07', '2018-07-28')).toEqual([
+        '28',
+      ]);
+    });
+
     it('should offer no days in a month already past the 28th', () => {
       expect(giftDates.possibleTransactionDays('07', '2018-07-29')).toEqual([]);
       expect(giftDates.possibleTransactionDays('07', '2018-07-31')).toEqual([]);
@@ -85,6 +91,20 @@ describe('giftDates service', () => {
         '2019-08-01',
         '2019-09-01',
       ]);
+    });
+
+    it('should roll from December into January when December is past the 28th', () => {
+      const months = giftDates.possibleTransactionMonths('2018-12-29');
+
+      expect(months[0]).toEqual('2019-01-01');
+      expect(months).toHaveLength(11);
+    });
+
+    it('should not list the current month when today is past the 28th and the draw date is earlier', () => {
+      advanceTo(moment.utc('2018-10-30').toDate());
+      const months = giftDates.possibleTransactionMonths('2018-09-30');
+
+      expect(months[0]).toEqual('2018-11-01');
     });
 
     it('should skip a month already past the 28th', () => {
