@@ -2,8 +2,12 @@ import moment from 'moment';
 import range from 'lodash/range';
 import map from 'lodash/map';
 
+function firstDrawDate(nextDrawDate) {
+  return moment.max(moment.utc(), moment.utc(nextDrawDate));
+}
+
 export function possibleTransactionDays(month, nextDrawDate) {
-  nextDrawDate = moment.max(moment.utc(), moment.utc(nextDrawDate));
+  nextDrawDate = firstDrawDate(nextDrawDate);
 
   const startDay =
     Number(month) - 1 === nextDrawDate.get('month')
@@ -14,7 +18,7 @@ export function possibleTransactionDays(month, nextDrawDate) {
 }
 
 export function possibleTransactionMonths(nextDrawDate) {
-  const firstDrawMonth = moment.max(moment.utc(), moment.utc(nextDrawDate));
+  const firstDrawMonth = firstDrawDate(nextDrawDate);
   firstDrawMonth.set('date', 1);
 
   const months = [];
