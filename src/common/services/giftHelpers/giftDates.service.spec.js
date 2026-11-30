@@ -60,6 +60,11 @@ describe('giftDates service', () => {
         '28',
       ]);
     });
+
+    it('should offer no days in a month already past the 28th', () => {
+      expect(giftDates.possibleTransactionDays('07', '2018-07-29')).toEqual([]);
+      expect(giftDates.possibleTransactionDays('07', '2018-07-31')).toEqual([]);
+    });
   });
 
   describe('possibleTransactionMonths', () => {
@@ -80,6 +85,13 @@ describe('giftDates service', () => {
         '2019-08-01',
         '2019-09-01',
       ]);
+    });
+
+    it('should skip a month already past the 28th', () => {
+      const months = giftDates.possibleTransactionMonths('2018-10-30');
+
+      expect(months[0]).toEqual('2018-11-01');
+      expect(months).toHaveLength(11);
     });
   });
 
