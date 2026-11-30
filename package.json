@@ -61,6 +61,7 @@
     "eslint": "^9.39.0",
     "eslint-config-prettier": "^10.1.8",
     "eslint-plugin-react-hooks": "^5.2.0",
+    "fast-check": "^3",
     "globals": "^17.14.0",
     "html-loader": "^0.5.5",
     "husky": "^9.1.7",
