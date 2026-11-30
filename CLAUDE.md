@@ -47,6 +47,7 @@ A mistake here moves money, touches card or bank data, or breaks sign-in. Work t
 - TSYS, cards and bank accounts: `src/common/services/api/tsys.service*`, `src/common/components/paymentMethods/creditCardForm/`, `src/common/components/paymentMethods/bankAccountForm/`, `src/common/directives/creditCard*`, `src/app/checkout/step-2/existingPaymentMethods/`
 - Fee math and the charge payload: `src/common/components/paymentMethods/coverFees/`, `src/app/productConfig/productConfigForm/`, `src/common/services/api/order.service*`
 - Sign-in: `src/common/services/session/session.service*`
+- Money invariant tests: `src/money-invariants/`. These property tests are human-owned. Agents run them but never edit them; if one fails, fix the app code or ask the developer.
 - Guardrail files: `.github/`, `.husky/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.gitleaks.toml`, `eslint.config.*`, `.eslintrc*`
 
 Tests follow their folder: a test next to card, bank or TSYS code is a one-way door too.
