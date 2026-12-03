@@ -13,6 +13,9 @@
 /src/app/productConfig/productConfigForm/               @CruGlobal/digital-products-and-services
 /src/common/services/api/order.service*                 @CruGlobal/digital-products-and-services
 
+# Money invariant tests are written and changed by people; agents may not edit them
+/src/money-invariants/                                  @CruGlobal/digital-products-and-services
+
 # Login
 /src/common/services/session/session.service*           @CruGlobal/digital-products-and-services
 

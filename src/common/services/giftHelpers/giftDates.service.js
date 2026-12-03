@@ -2,28 +2,38 @@ import moment from 'moment';
 import range from 'lodash/range';
 import map from 'lodash/map';
 
+function firstDrawDate(nextDrawDate) {
+  return moment.max(moment.utc(), moment.utc(nextDrawDate));
+}
+
 export function possibleTransactionDays(month, nextDrawDate) {
-  nextDrawDate = moment.max(moment.utc(), moment.utc(nextDrawDate));
+  nextDrawDate = firstDrawDate(nextDrawDate);
 
   const startDay =
     Number(month) - 1 === nextDrawDate.get('month')
       ? nextDrawDate.get('date')
       : 1;
-  return range(startDay, 29).map((i) => `0${i}`.slice(-2));
+  // Only days 1 to 28 can be draw days, so a month already past the 28th has none left
+  return range(Math.min(startDay, 29), 29).map((i) => `0${i}`.slice(-2));
 }
 
 export function possibleTransactionMonths(nextDrawDate) {
-  nextDrawDate = moment.utc(nextDrawDate);
-  nextDrawDate.set('date', 1);
+  const firstDrawMonth = firstDrawDate(nextDrawDate);
+  firstDrawMonth.set('date', 1);
 
   const months = [];
   for (let i = 0; i < 12; i++) {
-    months.push(nextDrawDate.format('YYYY-MM-DD'));
+    months.push(firstDrawMonth.format('YYYY-MM-DD'));
 
-    nextDrawDate.add(1, 'months');
+    firstDrawMonth.add(1, 'months');
   }
 
-  return months;
+  // The day picker only knows the month number, so drop an empty month rather than add the same month next year
+  return months.filter(
+    (month) =>
+      possibleTransactionDays(moment.utc(month).month() + 1, nextDrawDate)
+        .length > 0,
+  );
 }
 
 // Generate a string of 4 months based on transactionDay and nextDrawDate
