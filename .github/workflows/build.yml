@@ -64,7 +64,6 @@ jobs:
           node-version-file: .tool-versions
 
       - name: Enable Corepack
-        # Corepack installs the Yarn version pinned in package.json's packageManager field.
         run: corepack enable
 
       - name: Install Dependencies
@@ -86,7 +85,6 @@ jobs:
           node-version-file: .tool-versions
 
       - name: Enable Corepack
-        # Corepack installs the Yarn version pinned in package.json's packageManager field.
         run: corepack enable
 
       - name: Install Dependencies
@@ -114,7 +112,6 @@ jobs:
           node-version-file: .tool-versions
 
       - name: Enable Corepack
-        # Corepack installs the Yarn version pinned in package.json's packageManager field.
         run: corepack enable
 
       - name: Install Dependencies
