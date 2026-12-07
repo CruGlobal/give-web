@@ -28,9 +28,12 @@ jobs:
         with:
           node-version-file: .tool-versions
 
+      - name: Enable Corepack
+        # Corepack installs the Yarn version pinned in package.json's packageManager field.
+        run: corepack enable
+
       - name: Install Dependencies
-        # --ignore-optional is used to avoid installing optional dependencies like fsevents which is not supported on Linux
-        run: yarn install --immutable --immutable-cache --ignore-optional
+        run: yarn install --immutable
 
       - name: Lint Check (Prettier)
         run: yarn prettier:check
@@ -60,8 +63,12 @@ jobs:
         with:
           node-version-file: .tool-versions
 
+      - name: Enable Corepack
+        # Corepack installs the Yarn version pinned in package.json's packageManager field.
+        run: corepack enable
+
       - name: Install Dependencies
-        run: yarn install --immutable --immutable-cache --ignore-optional
+        run: yarn install --immutable
 
       - name: Run Tests
         run: yarn test:coverage
@@ -78,8 +85,12 @@ jobs:
         with:
           node-version-file: .tool-versions
 
+      - name: Enable Corepack
+        # Corepack installs the Yarn version pinned in package.json's packageManager field.
+        run: corepack enable
+
       - name: Install Dependencies
-        run: yarn install --immutable --immutable-cache --ignore-optional
+        run: yarn install --immutable
 
       - name: Build App
         env:
@@ -102,8 +113,12 @@ jobs:
         with:
           node-version-file: .tool-versions
 
+      - name: Enable Corepack
+        # Corepack installs the Yarn version pinned in package.json's packageManager field.
+        run: corepack enable
+
       - name: Install Dependencies
-        run: yarn install --immutable --immutable-cache --ignore-optional
+        run: yarn install --immutable
 
       - name: Build App
         env:

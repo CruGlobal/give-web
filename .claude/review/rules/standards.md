@@ -175,8 +175,8 @@ Report these groups in `### Rule Checklist Results` alongside the generic ones.
 - [ ] `yarn lint:ts` passes
 - [ ] `yarn test` passes (CI runs `yarn test:coverage` and uploads to Codecov)
 - [ ] `yarn build` succeeds when webpack entries, loaders, or env vars change
-- [ ] Use yarn 1 (`yarn.lock`, `yarn@1.22.22`, Node `24.3.0` from `.tool-versions`). No
-      `package-lock.json`, no `npx`/`npm install`
+- [ ] Use Yarn 4 through Corepack (`yarn.lock`, `packageManager` in `package.json`, Node from
+      `.tool-versions`). No `package-lock.json`, no `npx`/`npm install`
 - [ ] ESLint config (`.eslintrc.json`) exists but no script or CI step runs it. Don't fail a PR
       on ESLint rules alone. Apply the ones that matter by reading: no `debugger`, no unused vars
       outside the `^_` pattern, no empty blocks
