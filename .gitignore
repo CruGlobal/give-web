@@ -18,3 +18,6 @@ src/assets/okta-sign-in/labels
 /.claude/review/index/
 /.claude/review/learnings/pending/
 /.claude/review/learnings/findings.json
+
+# Yarn 4 (Corepack supplies Yarn itself, so nothing under .yarn is committed)
+.yarn/

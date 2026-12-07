@@ -212,7 +212,7 @@ It is recommended that you subscribe to this repository's GitHub releases to rec
 
 ### Installing yarn
 
-Use yarn for faster installs and to update the yarn lock file: https://yarnpkg.com/en/docs/install
+The Yarn version is pinned in `package.json` (`packageManager`). Run `corepack enable` once, and Corepack (it ships with Node) picks up that version on its own. If `yarn --version` still shows 1.x, remove the global Yarn 1 first (`npm uninstall -g yarn`).
 
 ### Install & Run
 
