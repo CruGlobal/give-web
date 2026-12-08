@@ -16,9 +16,9 @@ The shapes every lane builds against. If you need another lane's piece and it is
 
 ```
 AWS index fields (Lane 1) -> /search and /search/random in cortex_gateway (Lane 5)
-  -> designationsService in give-web (Lane 4) -> one Card object
-  -> infinite scroll (Lane 4) loads batches of Cards -> card grid (Lane 3) draws them
-  -> tabs and page shell (Lanes 2, 3, 4, 5) wire it together
+  -> designationsService in give-web (Lane 2) -> one Card object
+  -> infinite scroll (Lane 2) loads batches of Cards -> card grid (Lane 3) draws them
+  -> tabs and page shell (Lanes 2 and 3) wire it together
 ```
 
 Every list on every tab is made of the same **Card** object (section 2). The service builds it, the scroll loads it, and the grid draws it. Nobody else reshapes it.
@@ -37,7 +37,7 @@ Added to both CloudSearch domains, cru-search-uat first and then cru-search. Bot
 - A page that hasn't been re-indexed yet has **neither field**. Readers must treat "missing" differently from `0` (see section 3).
 - The existing `has_description` branch is not changed.
 
-## 2. Card (owner: Tim for display, Katelyn for building it, T13 and T11)
+## 2. Card (owner: Tim for display, Tam for building it, T13 and T11)
 
 The one object every card, grid, tab and scroll uses. `designationsService` builds it from a search hit or a ministries list item.
 
@@ -87,7 +87,7 @@ The one object every card, grid, tab and scroll uses. `designationsService` buil
 - Featured grouping (by month or ministry) is the Featured tab's job. It renders one grid per group.
 - The card has no outputs. It handles Give and the link itself.
 
-## 3. Search service (owner: Katelyn, T11)
+## 3. Search service (owner: Tam, T11)
 
 `src/common/services/api/designations.service.js`. Every method returns an Observable, as today.
 
@@ -135,7 +135,7 @@ params: {
 ```
 
 - The property names `summary` and `photo` are assumed until Alex's team confirms them (EP-2304). If they differ, only this method changes.
-- On Ministries search results and on All, a ministry hit takes `summary` and `photo` from this list, matched by `designationNumber`. Lane 4's service does this join, so the card never does.
+- On Ministries search results and on All, a ministry hit takes `summary` and `photo` from this list, matched by `designationNumber`. Lane 2's service does this join, so the card never does.
 
 ### Ministry names
 
@@ -148,7 +148,7 @@ export function ministryName(orgId) {
 }
 ```
 
-## 4. Infinite scroll (owner: Katelyn, T26)
+## 4. Infinite scroll (owner: Tam, T26)
 
 The infinite scroll does the paging and the parent tab draws the cards. It sits under the grid.
 
@@ -171,7 +171,7 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 - The first page's skeleton and first-load errors belong to the tab, not this component. Lane 2's states (T19) supply the look of both.
 - The random set uses the same component. Its `loadPage` keeps `seed` from the first answer and sends it back with each `cursor`.
 
-## 5. Random endpoint (owner: Daniel, T6)
+## 5. Random endpoint (owner: William, T6)
 
 `GET /search/random` on cortex_gateway.
 
