@@ -102,21 +102,26 @@ params: {
   size: 24                       // new, default 24
 }
 // returns
-{ hits: Card[], found: 1032, start: 0 }
+{ hits: Card[], found: 1032, start: 0, next: 24 }
 ```
+
+- `next` is the `start` for the next batch, or `null` when there is nothing more: `start + size` has reached `found`, or the 10,000 limit CloudSearch allows.
 
 - This now returns an object, not a bare array. Every caller changes in the same PR.
 - Keep `cache: true` here, as today.
 - Fix while here: today's code reads `hit.replacement_designation_number`, but the gateway sends `replacement_designation`.
 - `hasCoverPhoto`: `has_cover_photo === 1` gives true, `0` gives false, and missing gives null.
 
-### `randomMissionaries({ seed, start, size, poolVersion })`
+### `randomMissionaries({ seed, after, size })`
 
 ```js
-// first call: seed and poolVersion undefined, start 0
+// first call: seed and after undefined
 // returns
-{ hits: Card[], found: 4820, start: 0, seed: '83920174', poolVersion: '20261208T15' }
+{ hits: Card[], found: 4820, seed: '83920174', next: '9f2c41e07ab3d518:0123456' }
 ```
+
+- Send `seed` back on every later call, and `next` as `after`. Both are opaque strings: never parse or build them.
+- `next: null` means everyone in the pool has been shown.
 
 - **No** `cache: true`.
 - Throws if the answer isn't the expected JSON (for example the HTML 404 before the gateway ships). The caller then shows the old intro text.
@@ -150,20 +155,21 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 ```html
 <designation-grid cards="$ctrl.cards" show-badges="$ctrl.showBadges"></designation-grid>
 <infinite-scroll
-  load-page="$ctrl.loadPage(start, size)"   <!-- must return Observable or Promise of { hits: Card[], found } -->
+  load-page="$ctrl.loadPage(cursor, size)"  <!-- must return Observable or Promise of { hits: Card[], found, next } -->
   reset-key="$ctrl.resetKey"                <!-- change it (new tab, new search, new shuffle) to start over -->
   page-size="24"
-  max-results="10000"
   on-change="$ctrl.onScroll(cards, found, done)">
 </infinite-scroll>
 ```
 
-- `onChange` fires after every batch. `cards` is the full list so far, with repeats (same `key`) removed. `found` is the total. `done` is true once `start + size >= found`, or at the 10,000 limit, or on an empty batch.
-- `start` moves forward by `size` each time, not by how many cards came back.
+- `cursor` is `null` for the first batch. After that, it is whatever the last batch returned as `next`. The scroll never does paging math itself.
+- For search lists the tab's `loadPage` passes `cursor` (or 0) as `start` to `productSearch`. For the random set it passes it as `after` to `randomMissionaries`. Both return `next`, so every list pages the same way.
+- `onChange` fires after every batch. `cards` is the full list so far, with repeats (same `key`) removed as a backstop. `found` is the total. `done` is true once a batch returns `next: null`.
+- When `done` and `found` is over 10,000, the scroll shows the "showing first 10,000, try a more exact search" line.
 - Prefetch: the next batch is fetched as soon as one renders, and added about two rows from the end.
 - This component draws only its own parts: the skeleton row while waiting, the error message with Retry, the "showing first 10,000, try a more exact search" line, and a polite live region.
 - The first page's skeleton and first-load errors belong to the tab, not this component. Lane 2's states (T19) supply the look of both.
-- The random set uses the same component. Its `loadPage` keeps `seed` and `poolVersion` from the first answer and sends them back.
+- The random set uses the same component. Its `loadPage` keeps `seed` from the first answer and sends it back with each `cursor`.
 
 ## 5. Random endpoint (owner: Daniel, T6)
 
@@ -171,30 +177,32 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 
 **Request**
 
-| Param          | Rule                                                   |
-| -------------- | ------------------------------------------------------ |
-| `seed`         | optional string. Leave it out on the first call.       |
-| `start`        | integer, 0 or more. Default 0.                         |
-| `size`         | integer, 1 to 24. Default 24.                          |
-| `pool_version` | optional string. Send back what the first answer gave. |
+| Param   | Rule                                                                     |
+| ------- | ------------------------------------------------------------------------ |
+| `seed`  | optional string. Leave it out on the first call.                         |
+| `after` | optional string. The `next` from the last answer. Leave it out at first. |
+| `size`  | integer, 1 to 24. Default 24.                                            |
 
 **200 response.** `Cache-Control: no-store`
 
 ```json
 {
   "seed": "83920174",
-  "pool_version": "20261208T15",
   "found": 4820,
-  "start": 0,
+  "next": "9f2c41e07ab3d518:0123456",
   "hits": [
-    /* same objects as /search hits, in shuffle order */
+    /* same objects as /search hits, in this visitor's order */
   ]
 }
 ```
 
-- `hits` may be shorter than `size` when a picked person turned secure or inactive since the pool was built.
-- `seed` and `pool_version` are opaque to give-web. Just send them back.
-- Pool under the minimum, or empty: `200` with `found: 0` and `hits: []`.
+**How the order works (a lottery number per person).** For each visitor, every person in the pool gets a number: the first 16 hex characters of `SHA-256("#{seed}:#{designation_number}")`. The pool is sorted by that number, then by designation number to break ties. A batch is the next `size` people after the `after` position. `next` is the position of the last person in the batch (`"<number>:<designation_number>"`), or `null` when nobody is left.
+
+- Use SHA-256 (or another fixed hash), never Ruby's `String#hash`. That one changes from server to server, so the order would break between batches.
+- When the hourly pool refresh adds or removes someone, only that person moves. Nobody else changes place, so there is no pool version, no old copy kept, and no repeats or gaps from a refresh.
+- The fresh lookup still drops anyone who turned secure or inactive. The server keeps going down the order to fill the batch, so `hits` is short only at the end of the pool.
+- `seed` and `next` are opaque to give-web. Just send them back.
+- Pool under the minimum, or empty: `200` with `found: 0`, `hits: []` and `next: null`.
 - Bad params: `400` with `{"error": {"msg": "...", "code": 400}}`, the same shape as `/search`.
 - Any other failure: a JSON error with a 5xx status.
 
@@ -206,6 +214,7 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 
 ## Change log
 
-| Date       | Section | Change        | By      |
-| ---------- | ------- | ------------- | ------- |
-| 2026-12-08 | all     | First version | William |
+| Date       | Section | Change                                                                                                                                                                    | By      |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 2026-12-08 | all     | First version                                                                                                                                                             | William |
+| 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next` | William |
