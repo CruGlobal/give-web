@@ -1,0 +1,129 @@
+// Give search redesign (EP-2320). Every rule here is nested under
+// .give-search so nothing leaks onto other pages that load this stylesheet.
+// This is the plain T10 frame: T12 (header), T13 (cards and grid) and
+// T20 (trust section) build the real look on top of it.
+
+.give-search {
+  max-width: 1240px;
+  padding: $gutter 16px;
+  margin: 0 auto;
+
+  .give-search__search {
+    padding: 20px;
+    border-radius: $border-radius;
+    margin-bottom: $gutter;
+    background: $colorGrayscale-pebble;
+  }
+
+  .give-search__label {
+    display: block;
+    margin-bottom: 6px;
+    font-weight: 600;
+  }
+
+  .give-search__field {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .give-search__input {
+    min-width: 0;
+    height: 44px;
+    flex: 1 1 240px;
+    padding: 0 12px;
+    border: 1px solid $colorGrayscale-rock;
+    border-radius: $border-radius;
+    font-size: 16px;
+  }
+
+  .give-search__submit {
+    height: 44px;
+    padding: 0 24px;
+    border: 0;
+    border-radius: $border-radius;
+    background: $colorCru-gold;
+    color: $colorGrayscale-black;
+    font-weight: 600;
+  }
+
+  .give-search__tabs {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 16px;
+    gap: 8px;
+  }
+
+  .give-search__tab {
+    min-height: 44px;
+    padding: 0 16px;
+    border: 1px solid $colorGrayscale-rock;
+    border-radius: 22px;
+    background: $colorCru-white;
+    color: $colorGrayscale-text;
+
+    &[aria-pressed='true'] {
+      border-color: $colorCru-gold;
+      background: $colorCru-gold;
+      color: $colorGrayscale-black;
+      font-weight: 600;
+    }
+  }
+
+  .give-search__tab,
+  .give-search__submit,
+  .give-search__name,
+  .give-search__more {
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
+    }
+  }
+
+  .give-search__status {
+    margin: 0 0 16px;
+  }
+
+  .give-search__message {
+    margin-bottom: 16px;
+  }
+
+  .give-search__list {
+    padding: 0;
+    margin: 0;
+    list-style: none;
+  }
+
+  .give-search__item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 0;
+    border-bottom: 1px solid $colorGrayscale-stone;
+    gap: 8px 16px;
+  }
+
+  .give-search__meta {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+  }
+
+  .give-search__name {
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .give-search__number {
+    color: $colorGrayscale-charcoal;
+    font-size: 14px;
+  }
+
+  .give-search__actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+}
