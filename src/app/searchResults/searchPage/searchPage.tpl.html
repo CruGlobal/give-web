@@ -1,0 +1,136 @@
+<div class="give-search">
+  <!-- Search area. Plain on purpose: T12 replaces it with the real header. -->
+  <div class="give-search__search">
+    <form
+      class="give-search__form"
+      role="search"
+      ng-submit="$ctrl.submitSearch()"
+    >
+      <label for="give-search-term" class="give-search__label" translate
+        >Search giving opportunities</label
+      >
+      <div class="give-search__field">
+        <input
+          id="give-search-term"
+          type="search"
+          class="give-search__input"
+          name="q"
+          autocomplete="off"
+          ng-model="$ctrl.term"
+        />
+        <button type="submit" class="give-search__submit" translate>
+          Search
+        </button>
+      </div>
+    </form>
+
+    <div class="give-search__tabs" role="group" aria-label="Search in">
+      <button
+        type="button"
+        class="give-search__tab"
+        ng-repeat="tab in $ctrl.tabs"
+        ng-click="$ctrl.selectTab(tab.type)"
+        aria-pressed="{{ $ctrl.isCurrent(tab) }}"
+      >
+        {{ tab.label | translate }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Results area. T13 swaps the list for the card grid, T26 adds scrolling. -->
+  <div class="give-search__results">
+    <p
+      ng-if="$ctrl.searchParams.first_name || $ctrl.searchParams.last_name"
+      class="give-search__status"
+    >
+      <span translate>Search Results for</span>
+      <strong
+        >{{ $ctrl.searchParams.first_name }} {{ $ctrl.searchParams.last_name
+        }}</strong
+      >
+    </p>
+
+    <!-- Screen readers hear these short lines as they change, never the list. -->
+    <div class="give-search__live" aria-live="polite">
+      <p ng-if="$ctrl.loading" class="give-search__status" translate>
+        Loading results…
+      </p>
+
+      <div
+        ng-if="!$ctrl.loading && $ctrl.results && !$ctrl.results.length"
+        class="give-search__message"
+      >
+        <p translate>Your search did not find any results. Please try again.</p>
+        <p translate>
+          If you are uncertain of the exact spelling, enter the first few
+          letters and avoid searching by nicknames. If you still cannot find a
+          staff member you are looking for, you can call 1-888-278-7233 for
+          assistance.
+        </p>
+      </div>
+
+      <div ng-if="$ctrl.searchError" class="give-search__message">
+        <p translate>
+          An error occurred while processing your search query. Please try
+          again.
+        </p>
+      </div>
+    </div>
+
+    <div
+      ng-if="$ctrl.searchParams.type === 'people' && !$ctrl.hasQuery()"
+      class="give-search__message"
+    >
+      <p translate>
+        Your giving has helped us become the largest mission agency in the
+        world. Hundreds of thousands of people hear the good news of God's love
+        because of the work of our many staff members and missions trip
+        participants. They depend on the consistent financial support of
+        partners like you to stay in the missions field.
+      </p>
+      <p translate>You can search our staff by first or last name.</p>
+    </div>
+
+    <div
+      class="give-search__found"
+      aria-busy="{{ $ctrl.loading ? 'true' : 'false' }}"
+    >
+      <ul ng-if="$ctrl.results.length" class="give-search__list">
+        <li
+          class="give-search__item"
+          ng-repeat="r in $ctrl.results track by $index"
+        >
+          <div class="give-search__meta">
+            <a
+              id="give-search-result-{{ $index }}"
+              class="give-search__name"
+              ng-href="{{ $ctrl.buildVanity(r.path) }}"
+              >{{ r.name }}</a
+            >
+            <span class="give-search__number">#{{ r.designationNumber }}</span>
+          </div>
+          <div class="give-search__actions">
+            <product-config
+              product-code="{{ r.designationNumber }}"
+              campaign-page="{{ r.campaignPage }}"
+              described-by="give-search-result-{{ $index }}"
+              button-label="Give a Gift"
+              button-size="sm"
+            ></product-config>
+            <a
+              class="give-search__more"
+              ng-href="{{ $ctrl.buildVanity(r.path) }}"
+              ng-click="$ctrl.productViewDetailsAnalyticsEvent(r)"
+              aria-describedby="give-search-result-{{ $index }}"
+              translate
+              >Learn more</a
+            >
+          </div>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Bottom area. T20 adds Give with confidence and Need Help here. -->
+  <div class="give-search__bottom"></div>
+</div>
