@@ -47,13 +47,16 @@ function toCard(hit) {
     type: hit.designation_type || null,
     orgId: hit.organization_id ? hit.organization_id : 'cru',
     ministry: ministryName(hit.organization_id),
-    // Parsed like startMonth so the two always agree
+    // startDate and startMonth parse start_date the same way, so they always
+    // agree. Both read it as UTC: the gateway sends midnight Eastern as
+    // '2026-08-01T04:00:00Z', which local parsing turns into July 31 for
+    // anyone west of Eastern.
     startDate:
       hit.facet === 'featured' && hit.start_date
-        ? moment(hit.start_date).format('YYYY-MM-DD')
+        ? moment.utc(hit.start_date).format('YYYY-MM-DD')
         : null,
     startMonth: hit.start_date
-      ? moment(hit.start_date).format('YYYY-MM-01')
+      ? moment.utc(hit.start_date).format('YYYY-MM-01')
       : null,
     hasCoverPhoto: coverPhotoFlag(hit.has_cover_photo),
     summary: null,
@@ -168,7 +171,7 @@ class DesignationsService {
       }
       return {
         hits: data.hits.map(toCard),
-        found: data.found,
+        found: data.found ?? data.hits.length,
         seed: data.seed,
         next: data.next,
       };

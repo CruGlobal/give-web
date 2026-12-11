@@ -1,5 +1,6 @@
 import angular from 'angular';
 import 'angular-mocks';
+import vm from 'vm';
 import module from './designations.service';
 
 import searchResponse from 'common/services/api/fixtures/product-search.fixture';
@@ -786,6 +787,39 @@ describe('designation service', () => {
           ]).map((card) => card.startDate),
         ).toEqual(['2026-11-03', null, null]);
       });
+
+      describe('in a US time zone west of Eastern', () => {
+        // Jest gives tests a copy of process.env, so setting TZ there does
+        // nothing. Node's own process picks up a TZ change right away, and
+        // this switches the zone for this test only, whatever TZ Jest runs in.
+        const nodeProcess = vm.runInThisContext('process');
+        let savedZone;
+
+        beforeEach(() => {
+          savedZone = nodeProcess.env.TZ;
+          nodeProcess.env.TZ = 'America/Los_Angeles';
+        });
+
+        afterEach(() => {
+          if (savedZone === undefined) {
+            delete nodeProcess.env.TZ;
+          } else {
+            nodeProcess.env.TZ = savedZone;
+          }
+        });
+
+        it('reads start_date as UTC, so midnight Eastern stays on its own day', () => {
+          // Guards the test: local time here really is the day before
+          expect(new Date('2026-08-01T04:00:00Z').getDate()).toEqual(31);
+
+          const [card] = cardsFor([
+            { facet: 'featured', start_date: '2026-08-01T04:00:00Z' },
+          ]);
+
+          expect(card.startDate).toEqual('2026-08-01');
+          expect(card.startMonth).toEqual('2026-08-01');
+        });
+      });
     });
 
     describe('productSearch ministry join', () => {
@@ -1020,6 +1054,20 @@ describe('designation service', () => {
             seed: '00012345',
             next: '0a1b2c3d4e5f6789:0559826',
           },
+        ]);
+      });
+
+      it('gives found as the number of hits when the answer has no found', () => {
+        self.$httpBackend
+          .expectGET(`${RANDOM}?size=24`)
+          .respond(200, { seed: '1', next: null, hits: [] });
+
+        const seen = random();
+        flushAll();
+
+        expect(seen.error).toBeUndefined();
+        expect(seen.values).toEqual([
+          { hits: [], found: 0, seed: '1', next: null },
         ]);
       });
 
