@@ -27,21 +27,28 @@ describe('designation service', () => {
   describe('productSearch', () => {
     it('should send a request to API and get results', (done) => {
       self.$httpBackend
-        .expectGET('https://give-stage2.cru.org/search?keyword=steve')
+        .expectGET(
+          'https://give-stage2.cru.org/search?keyword=steve&size=24&start=0',
+        )
         .respond(200, searchResponse);
       self.designationsService
         .productSearch({
           keyword: 'steve',
         })
         .subscribe((data) => {
-          expect(data).toEqual([
-            expect.objectContaining({
-              designationNumber: '0559826',
-              replacementDesignationNumber: '0559827',
-              name: 'John and Jane Doe',
-              type: 'Staff',
-            }),
-          ]);
+          expect(data).toEqual({
+            hits: [
+              expect.objectContaining({
+                designationNumber: '0559826',
+                replacementDesignationNumber: '0559827',
+                name: 'John and Jane Doe',
+                type: 'Staff',
+              }),
+            ],
+            found: 1,
+            start: 0,
+            next: null,
+          });
           done();
         }, done);
       self.$httpBackend.flush();
@@ -49,21 +56,28 @@ describe('designation service', () => {
 
     it('should handle undefined fields', (done) => {
       self.$httpBackend
-        .expectGET('https://give-stage2.cru.org/search?keyword=steve')
+        .expectGET(
+          'https://give-stage2.cru.org/search?keyword=steve&size=24&start=0',
+        )
         .respond(200, { hits: [{}] });
       self.designationsService
         .productSearch({
           keyword: 'steve',
         })
         .subscribe((data) => {
-          expect(data).toEqual([
-            expect.objectContaining({
-              designationNumber: null,
-              replacementDesignationNumber: null,
-              name: null,
-              type: null,
-            }),
-          ]);
+          expect(data).toEqual({
+            hits: [
+              expect.objectContaining({
+                designationNumber: null,
+                replacementDesignationNumber: null,
+                name: null,
+                type: null,
+              }),
+            ],
+            found: 1,
+            start: 0,
+            next: null,
+          });
           done();
         }, done);
       self.$httpBackend.flush();
@@ -423,10 +437,21 @@ describe('designation service', () => {
 
       const expectedResult = [
         {
+          key: '0123456',
+          facet: 'ministry',
           name: 'Some Ministry',
           designationNumber: '0123456',
-          facet: null,
+          campaignPage: null,
+          replacementDesignationNumber: null,
           path: '/some-vanity',
+          type: null,
+          orgId: 'cru',
+          ministry: null,
+          startDate: null,
+          startMonth: null,
+          hasCoverPhoto: null,
+          summary: null,
+          photo: null,
         },
       ];
       self.designationsService

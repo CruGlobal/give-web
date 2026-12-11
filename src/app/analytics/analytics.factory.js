@@ -694,20 +694,21 @@ const analyticsFactory = /* @ngInject */ function (
         }
       }
 
-      if (results?.length) {
+      // The total for the search, not the hits in this batch.
+      const found = results?.found;
+      if (found > 0) {
         if ($window?.digitalData?.page) {
           if ($window?.digitalData?.page?.pageInfo) {
-            $window.digitalData.page.pageInfo.onsiteSearchResults =
-              results.length;
+            $window.digitalData.page.pageInfo.onsiteSearchResults = found;
           } else {
             $window.digitalData.page.pageInfo = {
-              onsiteSearchResults: results.length,
+              onsiteSearchResults: found,
             };
           }
         } else {
           $window.digitalData.page = {
             pageInfo: {
-              onsiteSearchResults: results.length,
+              onsiteSearchResults: found,
             },
           };
         }

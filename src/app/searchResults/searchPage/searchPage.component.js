@@ -169,9 +169,14 @@ class SearchPageController {
     this.cancelRequest();
     this.searchError = false;
     this.results = null;
+    // Total hits for the current search, for the count. Null when no search
+    // has answered (ministries list, intro text, loading or error).
+    this.found = null;
     this.loading = false;
 
     const type = this.searchParams.type;
+    const pagePath = this.pagePath.replace(/\.html$/, '');
+    const mayHaveMinistries = type === undefined || type === 'ministries';
 
     if (!this.hasQuery() && type === 'people') {
       // Missionaries with no search shows the intro text (random set is T18).
@@ -180,9 +185,9 @@ class SearchPageController {
 
     this.loading = true;
 
-    if (!this.hasQuery() && (type === undefined || type === 'ministries')) {
+    if (!this.hasQuery() && mayHaveMinistries) {
       this.request = this.designationsService
-        .ministriesList(this.pagePath.replace(/\.html$/, ''))
+        .ministriesList(pagePath)
         .subscribe(
           (results) => this.showResults(results),
           (error) => this.showError('Error loading ministries list', error),
@@ -192,9 +197,13 @@ class SearchPageController {
 
     // The params this request was sent with, for the analytics call.
     const params = { ...this.searchParams };
-    this.request = this.designationsService.productSearch(params).subscribe(
+    // All and Ministries can return ministry hits, which take their summary
+    // and photo from this page's ministries list.
+    const query = mayHaveMinistries ? { ...params, pagePath } : params;
+    this.request = this.designationsService.productSearch(query).subscribe(
       (results) => {
-        this.showResults(results);
+        this.showResults(results.hits);
+        this.found = results.found;
         this.analyticsFactory.search(params, results);
       },
       (error) => this.showError('Error loading search results', error),
@@ -212,6 +221,7 @@ class SearchPageController {
 
   showError(message, error) {
     this.results = null;
+    this.found = null;
     this.searchError = true;
     this.loading = false;
     this.$log.error(message, error);

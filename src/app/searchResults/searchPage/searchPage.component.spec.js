@@ -23,6 +23,8 @@ const MINISTRIES = [
     facet: 'ministry',
   },
 ];
+// productSearch answers with the hits and paging info, not a bare array.
+const answer = (hits) => ({ hits, found: hits.length, start: 0, next: null });
 
 const noQuery = (type) => ({
   keyword: undefined,
@@ -125,7 +127,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -405,9 +407,12 @@ describe('searchPage', () => {
         $ctrl.runSearch();
 
         const sent = designationsService.productSearch.mock.calls[0][0];
-        expect(sent).toEqual(params);
+        expect(sent).toEqual({ ...params, pagePath: '/search-results' });
         expect(sent).not.toBe($ctrl.searchParams);
-        expect(analyticsFactory.search).toHaveBeenCalledWith(sent, PEOPLE);
+        expect(analyticsFactory.search).toHaveBeenCalledWith(
+          params,
+          answer(PEOPLE),
+        );
         expect($ctrl.results).toEqual(PEOPLE);
         expect($ctrl.loading).toBe(false);
       });
@@ -459,14 +464,14 @@ describe('searchPage', () => {
         const older = new Subject();
         designationsService.productSearch
           .mockReturnValueOnce(older)
-          .mockReturnValueOnce(Observable.of(MINISTRIES));
+          .mockReturnValueOnce(Observable.of(answer(MINISTRIES)));
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'smith' });
         $ctrl.runSearch();
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
         $ctrl.runSearch();
 
         expect(older.observers).toHaveLength(0);
-        older.next(PEOPLE);
+        older.next(answer(PEOPLE));
         expect($ctrl.results).toEqual(MINISTRIES);
         expect(analyticsFactory.search).toHaveBeenCalledTimes(1);
       });
@@ -552,7 +557,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -597,7 +602,7 @@ describe('searchPage', () => {
       expect(liveRegions()).toHaveLength(1);
       expect(liveText()).toMatch(/loading/i);
 
-      $rootScope.$apply(() => pending.next([]));
+      $rootScope.$apply(() => pending.next(answer([])));
 
       expect(liveText()).toContain(
         'Your search did not find any results. Please try again.',
@@ -638,7 +643,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );

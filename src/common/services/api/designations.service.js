@@ -6,13 +6,80 @@ import { Observable } from 'rxjs/Observable';
 import 'rxjs/add/observable/from';
 import 'rxjs/add/observable/of';
 import 'rxjs/add/operator/map';
+import 'rxjs/add/operator/mergeMap';
 import 'rxjs/add/operator/catch';
 import moment from 'moment';
 
+import { ministryName } from 'common/constants/ministries';
 import cortexApiService from '../cortexApi.service';
 import hateoasHelperService from '../hateoasHelper.service';
 
 const serviceName = 'designationsService';
+
+// CloudSearch returns nothing past its 10,000th result
+const SEARCH_RESULT_LIMIT = 10000;
+const DEFAULT_BATCH_SIZE = 24;
+
+// has_cover_photo is 1 or 0, or '1' or '0' when the gateway passes the
+// CloudSearch field through as a string. Missing means not re-indexed yet.
+function coverPhotoFlag(value) {
+  if (value === 1 || value === '1') return true;
+  if (value === 0 || value === '0') return false;
+  return null;
+}
+
+// Builds the Card in docs/search-redesign/contracts.md section 2 from a
+// /search or /search/random hit
+function toCard(hit) {
+  const designationNumber = hit.designation_number || null;
+  const code = hit.id ? hit.id.split('/').pop().replace('.html', '') : '';
+  const campaignPage = code && code !== hit.designation_number ? code : null;
+  return {
+    key: campaignPage
+      ? `${designationNumber}|${campaignPage}`
+      : designationNumber,
+    facet: hit.facet || null,
+    name: hit.title || hit.description || null,
+    designationNumber,
+    campaignPage,
+    replacementDesignationNumber: hit.replacement_designation || null,
+    path: hit.path || null,
+    type: hit.designation_type || null,
+    orgId: hit.organization_id ? hit.organization_id : 'cru',
+    ministry: ministryName(hit.organization_id),
+    // Parsed like startMonth so the two always agree
+    startDate:
+      hit.facet === 'featured' && hit.start_date
+        ? moment(hit.start_date).format('YYYY-MM-DD')
+        : null,
+    startMonth: hit.start_date
+      ? moment(hit.start_date).format('YYYY-MM-01')
+      : null,
+    hasCoverPhoto: coverPhotoFlag(hit.has_cover_photo),
+    summary: null,
+    photo: null,
+  };
+}
+
+// Copies summary and photo from the page's ministries list onto the ministry
+// hits, matched by designation number. Other hits are left as they are.
+function addMinistryDetails(results, ministries) {
+  return {
+    ...results,
+    hits: results.hits.map((card) => {
+      const item =
+        card.facet === 'ministry' && card.designationNumber
+          ? ministries.find(
+              (ministry) =>
+                ministry.designationNumber === card.designationNumber,
+            )
+          : undefined;
+      return item
+        ? { ...card, summary: item.summary, photo: item.photo }
+        : card;
+    }),
+  };
+}
 
 class DesignationsService {
   /* @ngInject */
@@ -32,104 +99,79 @@ class DesignationsService {
     this.hateoasHelperService = hateoasHelperService;
   }
 
-  productSearch(params) {
-    const ministryIds = {
-      '1-TF-1': 'Cru',
-      '1-TG-1': 'Athletes In Action',
-      '1-TG-2': 'World Priorities',
-      '1-TG-3': 'Global Ministries',
-      '1-TG-4': 'Global Media',
-      '1-TG-5': 'World Headquarters at Lake Hart',
-      '1-TG-6': 'JESUS Film Project',
-      '1-TG-7': 'Josh McDowell Ministry',
-      '1-TG-8': 'Keynote',
-      '1-TG-9': 'Global',
-      '1-TG-10': "President's Office",
-      '1-TG-11': 'Staff Giving',
-      '1-TG-12': 'StoryRunners',
-      '1-TG-13': 'Worldwide Challenge',
-      '1-TH-1': 'Campus Ministry',
-      '1-TH-2': 'Donation Services',
-      '1-TH-3': 'Faculty Commons',
-      '1-TH-4': 'Cities in America',
-      '1-TH-5': 'CityConnect',
-      '1-TH-6': 'Christian Embassy - Washington, D.C.',
-      '1-TH-7': 'Christian Embassy - New York',
-      '1-TH-8': 'FamilyLife',
-      '1-TH-9': 'Unto®',
-      '1-TH-10': 'Gift and Estate Design',
-      '1-TH-11': 'Global Executive Ministries',
-      '1-TH-12': 'Cru Inner City',
-      '1-TH-13': 'ISP',
-      '1-TH-14': 'Andre Kole Ministries',
-      '1-TH-15': 'Military Ministry',
-      '1-TH-16': 'Missionary Kids',
-      '1-TH-17': 'Ney Bailey',
-      '1-TH-18': 'New Life Resources',
-      '1-TH-19': 'Cru High School',
-      '1-TH-20': "Women's Ministry",
-      '1-TH-21': 'Crossroads',
-      '1-TI-1': 'Intl Leadership Foundation',
-      '1-TI-2': 'Intl Leadership University',
-      '1-TI-3': 'Africa, Central Asia and Middle East (AFRICAME)',
-      '1-TI-4': 'Asia',
-      '1-TI-5': 'Europe and Russia',
-      '1-TI-6': 'Leader Led Movements',
-      '1-TI-7': 'Memorials',
-      '1-TI-8': 'Priority Associates',
-      '1-TJ-1': 'Canada',
-      '1-TJ-2': 'Compassionate Evangelism/Responding to Needs',
-      '1-TJ-3': 'North Africa / Middle East',
-      '1-TJ-4': 'Australia, New Zealand, Pacific (Oceania)',
-      '1-TJ-5': 'Pakistan, Central Asia, Turkey',
-      '1-TJ-6': 'Central America, South America, Caribbean',
-      '1-TJ-7': 'International Ministries',
-      '1-TJ-9': "The King's College",
-      '1-TJ-10': 'U.S. Ministries',
-      '1-TK-1': 'Global Regions',
-      '1-TK-2': 'Macedonia Project',
-      '1-TX-1': 'Bridges',
-      '1-102-1': 'Misc Ministries',
-      '1-103-1': 'U.S. Ministries',
-      '1-108-1': 'East / Southern Africa',
-      '1-108-2': 'Francophone Africa',
-      '1-108-3': 'West Africa',
-    };
-
-    params = angular.copy(params);
-    if (params.type !== 'people') {
-      delete params.first_name;
-      delete params.last_name;
+  productSearch(params = {}) {
+    // Copy, so the caller's params (pagePath included) stay as they were for the next batch
+    const { pagePath, ...query } = params;
+    if (query.type !== 'people') {
+      delete query.first_name;
+      delete query.last_name;
     }
+    const start = toFinite(query.start);
+    const askedSize =
+      query.size === undefined ? DEFAULT_BATCH_SIZE : toFinite(query.size);
+    // Never ask past the last result CloudSearch will return
+    const size = Math.max(0, Math.min(askedSize, SEARCH_RESULT_LIMIT - start));
 
     return Observable.from(
       this.$http({
         method: 'get',
         url: this.envService.read('apiUrl') + '/search',
-        params: params,
+        params: { ...query, start, size },
         cache: true,
       }),
-    ).map((response) => {
-      return map(response.data.hits, (hit) => {
-        const code = hit.id ? hit.id.split('/').pop().replace('.html', '') : '';
+    )
+      .map((response) => {
+        const data = response.data || {};
+        const hits = Array.isArray(data.hits) ? data.hits.map(toCard) : [];
+        const found = data.found ?? hits.length;
+        const end = start + size;
         return {
-          path: hit.path || null,
-          designationNumber: hit.designation_number || null,
-          campaignPage: code !== hit.designation_number ? code : null,
-          replacementDesignationNumber:
-            hit.replacement_designation_number || null,
-          name: hit.title || hit.description || null,
-          type: hit.designation_type || null,
-          facet: hit.facet || null,
-          startMonth: hit.start_date
-            ? moment(hit.start_date).format('YYYY-MM-01')
-            : null,
-          ministry: hit.organization_id
-            ? ministryIds[hit.organization_id]
-            : null,
-          orgId: hit.organization_id ? hit.organization_id : 'cru',
+          hits,
+          found,
+          start,
+          next: end < Math.min(found, SEARCH_RESULT_LIMIT) ? end : null,
         };
+      })
+      .mergeMap((results) => {
+        if (
+          !pagePath ||
+          !results.hits.some((card) => card.facet === 'ministry')
+        ) {
+          return Observable.of(results);
+        }
+        return this.ministriesList(pagePath)
+          .map((ministries) => addMinistryDetails(results, ministries))
+          .catch((error) => {
+            // The hits still show, just without summary and photo
+            this.$log.warn(
+              'Error loading ministries list for search results',
+              error,
+            );
+            return Observable.of(results);
+          });
       });
+  }
+
+  randomMissionaries({ seed, after, size = DEFAULT_BATCH_SIZE } = {}) {
+    return Observable.from(
+      this.$http({
+        method: 'get',
+        url: this.envService.read('apiUrl') + '/search/random',
+        // $http leaves out seed and after while they are undefined. No cache:
+        // the same seed and after must reach the server every time.
+        params: { seed, after, size },
+      }),
+    ).map((response) => {
+      const data = response.data;
+      if (!data || typeof data !== 'object' || !Array.isArray(data.hits)) {
+        throw new Error('Random missionaries response contains no hits');
+      }
+      return {
+        hits: data.hits.map(toCard),
+        found: data.found,
+        seed: data.seed,
+        next: data.next,
+      };
     });
   }
 
@@ -333,17 +375,32 @@ class DesignationsService {
     const path =
       pagePath + '/jcr:content/content-parsys/designation_search_r.json';
     const url = `${this.$location.protocol()}://${this.$location.host()}/${path}`;
-    return Observable.from(this.$http.get(url)).map((response) => {
-      return map(response.data.ministries, (item) => {
-        const ministry = JSON.parse(item);
-        return {
-          name: ministry.name || null,
-          designationNumber: ministry.designationNumber || null,
-          path: ministry.path || null,
-          facet: ministry.facet || null,
-        };
-      });
-    });
+    // Cached, so every search batch and the ministry join reuse one request per page view
+    return Observable.from(this.$http.get(url, { cache: true })).map(
+      (response) => {
+        return map(response.data.ministries, (item) => {
+          const ministry = JSON.parse(item);
+          const designationNumber = ministry.designationNumber || null;
+          return {
+            key: designationNumber,
+            facet: 'ministry',
+            name: ministry.name || null,
+            designationNumber,
+            campaignPage: null,
+            replacementDesignationNumber: null,
+            path: ministry.path || null,
+            type: null,
+            orgId: 'cru',
+            ministry: null,
+            startDate: null,
+            startMonth: null,
+            hasCoverPhoto: null,
+            summary: ministry.summary || null,
+            photo: ministry.photo || null,
+          };
+        });
+      },
+    );
   }
 }
 
