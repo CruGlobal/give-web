@@ -29,7 +29,7 @@ describe('designation service', () => {
     it('should send a request to API and get results', (done) => {
       self.$httpBackend
         .expectGET(
-          'https://give-stage2.cru.org/search?keyword=steve&size=24&start=0',
+          'https://give-stage2.cru.org/search?keyword=steve&size=48&start=0',
         )
         .respond(200, searchResponse);
       self.designationsService
@@ -58,7 +58,7 @@ describe('designation service', () => {
     it('should handle undefined fields', (done) => {
       self.$httpBackend
         .expectGET(
-          'https://give-stage2.cru.org/search?keyword=steve&size=24&start=0',
+          'https://give-stage2.cru.org/search?keyword=steve&size=48&start=0',
         )
         .respond(200, { hits: [{}] });
       self.designationsService
@@ -530,8 +530,8 @@ describe('designation service', () => {
     });
 
     describe('productSearch paging', () => {
-      it('asks for 24 from the start when given no params', () => {
-        expectSearch('size=24&start=0', { found: 0, hits: [] });
+      it('asks for 48 from the start when given no params', () => {
+        expectSearch('size=48&start=0', { found: 0, hits: [] });
 
         expect(search()).toEqual({ hits: [], found: 0, start: 0, next: null });
       });
@@ -600,7 +600,7 @@ describe('designation service', () => {
       });
 
       it('counts the hits when the answer has no found', () => {
-        expectSearch('keyword=smith&size=24&start=0', {
+        expectSearch('keyword=smith&size=48&start=0', {
           hits: [{ designation_number: '0559826' }],
         });
 
@@ -612,7 +612,7 @@ describe('designation service', () => {
 
       it('reads an answer that is not JSON as no hits, as before', () => {
         expectSearch(
-          'keyword=smith&size=24&start=0',
+          'keyword=smith&size=48&start=0',
           '<!DOCTYPE html><html />',
         );
 
@@ -627,14 +627,14 @@ describe('designation service', () => {
       it("drops first_name and last_name unless type is 'people', and never sends pagePath", () => {
         const names = { first_name: 'John', last_name: 'Doe', pagePath: PAGE };
 
-        expectSearch('keyword=smith&size=24&start=0&type=ministries', {
+        expectSearch('keyword=smith&size=48&start=0&type=ministries', {
           found: 0,
           hits: [],
         });
         search({ keyword: 'smith', type: 'ministries', ...names });
 
         expectSearch(
-          'first_name=John&last_name=Doe&size=24&start=0&type=people',
+          'first_name=John&last_name=Doe&size=48&start=0&type=people',
           {
             found: 0,
             hits: [],
@@ -652,7 +652,7 @@ describe('designation service', () => {
           pagePath: PAGE,
         };
         const before = { ...params };
-        expectSearch('keyword=smith&size=24&start=24&type=ministries', {
+        expectSearch('keyword=smith&size=48&start=24&type=ministries', {
           found: 0,
           hits: [],
         });
@@ -663,7 +663,7 @@ describe('designation service', () => {
       });
 
       it('answers a repeated search from the $http cache', () => {
-        expectSearch('keyword=smith&size=24&start=0', {
+        expectSearch('keyword=smith&size=48&start=0', {
           found: 1,
           hits: [{ designation_number: '0559826' }],
         });
@@ -676,7 +676,7 @@ describe('designation service', () => {
 
     describe('Cards from search hits', () => {
       const cardsFor = (hits) => {
-        expectSearch('keyword=x&size=24&start=0', { found: hits.length, hits });
+        expectSearch('keyword=x&size=48&start=0', { found: hits.length, hits });
         return search({ keyword: 'x' }).hits;
       };
 
@@ -824,7 +824,7 @@ describe('designation service', () => {
 
     describe('productSearch ministry join', () => {
       it('copies summary and photo onto ministry hits only, matched by number', () => {
-        expectSearch('keyword=cru&size=24&start=0', {
+        expectSearch('keyword=cru&size=48&start=0', {
           found: 3,
           hits: [
             {
@@ -880,7 +880,7 @@ describe('designation service', () => {
       });
 
       it('gives null, not undefined, when the matching list item has no summary or photo', () => {
-        expectSearch('keyword=cru&size=24&start=0', {
+        expectSearch('keyword=cru&size=48&start=0', {
           found: 1,
           hits: [ministryHit('0763355', 'Cru Greatest Needs')],
         });
@@ -895,7 +895,7 @@ describe('designation service', () => {
       });
 
       it('does not match a ministry hit with no number to a list item with no number', () => {
-        expectSearch('keyword=cru&size=24&start=0', {
+        expectSearch('keyword=cru&size=48&start=0', {
           found: 1,
           hits: [{ facet: 'ministry', title: 'No number' }],
         });
@@ -916,13 +916,13 @@ describe('designation service', () => {
 
       it('asks for no list without pagePath, or with no ministry hit', () => {
         // No LIST expectGET: a list request would fail as unexpected
-        expectSearch('keyword=cru&size=24&start=0', {
+        expectSearch('keyword=cru&size=48&start=0', {
           found: 1,
           hits: [ministryHit('0763355', 'Cru Greatest Needs')],
         });
         expect(search({ keyword: 'cru' }).hits[0].summary).toBeNull();
 
-        expectSearch('keyword=smith&size=24&start=0', {
+        expectSearch('keyword=smith&size=48&start=0', {
           found: 1,
           hits: [{ facet: 'person', designation_number: '0559826' }],
         });
@@ -942,7 +942,7 @@ describe('designation service', () => {
         answerOf(self.designationsService.ministriesList(PAGE));
 
         // No more LIST expectGETs: a second list request would fail
-        expectSearch('keyword=cru&size=24&start=0', {
+        expectSearch('keyword=cru&size=48&start=0', {
           found: 30,
           hits: [ministryHit('0763355', 'Cru Greatest Needs')],
         });
@@ -950,7 +950,7 @@ describe('designation service', () => {
           search({ keyword: 'cru', pagePath: PAGE }).hits[0].summary,
         ).toEqual('Greatest needs');
 
-        expectSearch('keyword=cru&size=24&start=24', {
+        expectSearch('keyword=cru&size=48&start=24', {
           found: 30,
           hits: [ministryHit('0123459', 'Athletes In Action')],
         });
@@ -965,7 +965,7 @@ describe('designation service', () => {
       ])(
         'still gives the hits, without summary and photo, and warns, when %s',
         (_, status, body) => {
-          expectSearch('keyword=cru&size=24&start=0', {
+          expectSearch('keyword=cru&size=48&start=0', {
             found: 1,
             hits: [ministryHit('0763355', 'Cru Greatest Needs')],
           });
@@ -990,14 +990,14 @@ describe('designation service', () => {
       const random = (args) =>
         watch(self.designationsService.randomMissionaries(args));
 
-      it('asks for 24 with no seed or after, and sends every call to the server', () => {
+      it('asks for 48 with no seed or after, and sends every call to the server', () => {
         const answer = { seed: '83920174', found: 0, next: null, hits: [] };
 
-        self.$httpBackend.expectGET(`${RANDOM}?size=24`).respond(200, answer);
+        self.$httpBackend.expectGET(`${RANDOM}?size=48`).respond(200, answer);
         const first = random();
         flushAll();
 
-        self.$httpBackend.expectGET(`${RANDOM}?size=24`).respond(200, answer);
+        self.$httpBackend.expectGET(`${RANDOM}?size=48`).respond(200, answer);
         const second = random();
         flushAll();
 
@@ -1059,7 +1059,7 @@ describe('designation service', () => {
 
       it('gives found as the number of hits when the answer has no found', () => {
         self.$httpBackend
-          .expectGET(`${RANDOM}?size=24`)
+          .expectGET(`${RANDOM}?size=48`)
           .respond(200, { seed: '1', next: null, hits: [] });
 
         const seen = random();
@@ -1077,7 +1077,7 @@ describe('designation service', () => {
         ['JSON with no hits array', 200, { seed: '1', found: 0, next: null }],
         ['a failed request', 500, { error: { msg: 'boom', code: 500 } }],
       ])('errors on %s', (_, status, body) => {
-        self.$httpBackend.expectGET(`${RANDOM}?size=24`).respond(status, body);
+        self.$httpBackend.expectGET(`${RANDOM}?size=48`).respond(status, body);
 
         const seen = random();
         flushAll();

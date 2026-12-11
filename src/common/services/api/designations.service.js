@@ -18,7 +18,8 @@ const serviceName = 'designationsService';
 
 // CloudSearch returns nothing past its 10,000th result
 const SEARCH_RESULT_LIMIT = 10000;
-const DEFAULT_BATCH_SIZE = 24;
+// One Load more batch (Joanna's Dec 10 design, EP-2295)
+const DEFAULT_BATCH_SIZE = 48;
 
 // Every field of the Card in docs/search-redesign/contracts.md section 2, empty.
 // Both Card builders start from it, so a new field is never missing from one.

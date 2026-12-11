@@ -102,11 +102,11 @@ params: {
   type: 'people',                // 'people' | 'ministries' | 'featured' | undefined (All)
   first_name, last_name,         // old ?fName=&lName= links only, type 'people'
   start: 0,                      // new, default 0
-  size: 24,                      // new, default 24
+  size: 48,                      // new, default 48 (one Load more batch)
   pagePath: '/search-results'     // optional, never sent to the gateway (see below)
 }
 // returns
-{ hits: Card[], found: 1032, start: 0, next: 24 }
+{ hits: Card[], found: 1032, start: 0, next: 48 }
 ```
 
 - `next` is the `start` for the next batch, or `null` when there is nothing more: `start + size` has reached `found`, or the 10,000 limit CloudSearch allows.
@@ -221,9 +221,9 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 
 ## Change log
 
-| Date       | Section | Change                                                                                                                                                                                               | By      |
-| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 2026-12-08 | all     | First version                                                                                                                                                                                        | William |
-| 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next`                            | William |
-| 2026-12-11 | 2       | Card display follows the Dec 10 design (EP-2295): person icon for missionaries with no photo, a label above the name that never shows on featured, 2 per row on tablets, and the phone card. EP-2326 | Tim     |
-| 2026-12-11 | 3       | `productSearch` takes an optional `pagePath` that turns on the ministry `summary`/`photo` join. `size` is cut at 10,000. `has_cover_photo` is read as `1` or `'1'`. `ministriesList` is cached       | Tam     |
+| Date       | Section | Change                                                                                                                                                                                                                                                                                | By      |
+| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 2026-12-08 | all     | First version                                                                                                                                                                                                                                                                         | William |
+| 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next`                                                                                                             | William |
+| 2026-12-11 | 2       | Card display follows the Dec 10 design (EP-2295): person icon for missionaries with no photo, a label above the name that never shows on featured, 2 per row on tablets, and the phone card. EP-2326                                                                                  | Tim     |
+| 2026-12-11 | 3       | `productSearch` takes an optional `pagePath` that turns on the ministry `summary`/`photo` join. `size` is cut at 10,000. `has_cover_photo` is read as `1` or `'1'`. `ministriesList` is cached. Default `size` is 48 for Load more (EP-2295); `randomMissionaries` defaults to 48 too | Tam     |
