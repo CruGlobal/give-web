@@ -150,9 +150,12 @@
     height: auto;
   }
 
+  // The site sizes every svg at 1.25em; this one scales with its box.
   .designation-card__icon {
     width: 22%;
     max-width: 64px;
+    height: auto;
+    aspect-ratio: 1 / 1;
     fill: $colorGrayscale-slate;
   }
 
