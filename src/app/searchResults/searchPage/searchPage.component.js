@@ -3,8 +3,8 @@ import includes from 'lodash/includes';
 
 import commonModule from 'common/common.module';
 import designationsService from 'common/services/api/designations.service';
-import productConfigComponent from 'app/productConfig/productConfig.component';
 import analyticsFactory from 'app/analytics/analytics.factory';
+import designationGrid from '../designationGrid/designationGrid.component';
 
 import template from './searchPage.tpl.html';
 
@@ -216,21 +216,6 @@ class SearchPageController {
     this.loading = false;
     this.$log.error(message, error);
   }
-
-  productViewDetailsAnalyticsEvent(product) {
-    this.analyticsFactory.productViewDetailsEvent(product);
-  }
-
-  /**
-   * Go from a full url such as https://give-stage2.cru.org/designations/0/1/2/3/4/0123456.html
-   * to a vanity url of the pattern https://give-stage2.cru.org/0123456
-   * @param originalPath the full url
-   * @returns {string} the vanity url
-   */
-  buildVanity(originalPath) {
-    const pattern = /\/designations\/(\d\/){5}(\d{7})\.html/g;
-    return (originalPath || '').replace(pattern, '/$2');
-  }
 }
 
 export default angular
@@ -238,8 +223,8 @@ export default angular
     commonModule.name,
     'environment',
     designationsService.name,
-    productConfigComponent.name,
     analyticsFactory.name,
+    designationGrid.name,
   ])
   .component(componentName, {
     controller: SearchPageController,
