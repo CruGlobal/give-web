@@ -63,13 +63,15 @@ The one object every card, grid, tab and scroll uses. `designationsService` buil
 
 **What the card shows**
 
-|                     | person                                                                                                          | ministry                                        | featured                                   |
-| ------------------- | --------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
-| Image               | `hasCoverPhoto === false`: Cru logo on light gray. Otherwise: `desig-src` thumbnail, `loading="lazy"`           | `photo`, or the Cru logo on light gray          | `desig-src` thumbnail with `campaign-page` |
-| Line under the name | `ministry`, left out if null                                                                                    | `summary`, clamped to 3 lines, left out if null | none                                       |
-| Badge               | only when the grid's `showBadges` is true (All tab)                                                             | same                                            | same                                       |
-| Number              | always                                                                                                          | always                                          | always                                     |
-| Buttons             | Give (opens today's `<product-config>` modal with `designationNumber` and `campaignPage`), and a link to `path` | same                                            | same                                       |
+|                      | person                                                                                                                              | ministry                                        | featured                                   |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | ------------------------------------------ |
+| Image                | `hasCoverPhoto === false`: person icon on light gray. Otherwise: `desig-src` thumbnail, `loading="lazy"`                            | `photo`, or the Cru logo on light gray          | `desig-src` thumbnail with `campaign-page` |
+| Line under the name  | `ministry`, left out if null                                                                                                        | `summary`, clamped to 3 lines, left out if null | none                                       |
+| Label above the name | "Missionary", only when the grid's `showBadges` is true (All tab)                                                                   | "Ministry", same rule                           | never                                      |
+| Number               | always                                                                                                                              | always                                          | always                                     |
+| Buttons              | Give (opens today's `<product-config>` modal with `designationNumber` and `campaignPage`), and Learn more to `path`. Not on phones. | same                                            | same                                       |
+
+A card with a missing or unknown `facet` shows no label, the `desig-src` thumbnail and no line.
 
 **Components**
 
@@ -83,7 +85,8 @@ The one object every card, grid, tab and scroll uses. `designationsService` buil
 </designation-grid>
 ```
 
-- The grid shows 4 per row on desktop and tablet, the mobile card under 768px, and one height per row with buttons pinned to the bottom.
+- The grid shows 1 per row under 768px (the phone card), 2 per row from 768px to 1049px and 4 per row from 1050px, with one height per row and buttons pinned to the bottom.
+- The phone card is horizontal: a 4:3 image on the left, then the label, the name, and one line (missionary: "ministry | #number"; others: "#number"). No buttons and no summary. The whole card links to `path`.
 - Featured grouping (by month or ministry) is the Featured tab's job. It renders one grid per group.
 - The card has no outputs. It handles Give and the link itself.
 
@@ -214,7 +217,8 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 
 ## Change log
 
-| Date       | Section | Change                                                                                                                                                                    | By      |
-| ---------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| 2026-12-08 | all     | First version                                                                                                                                                             | William |
-| 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next` | William |
+| Date       | Section | Change                                                                                                                                                                                               | By      |
+| ---------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| 2026-12-08 | all     | First version                                                                                                                                                                                        | William |
+| 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next`                            | William |
+| 2026-12-11 | 2       | Card display follows the Dec 10 design (EP-2295): person icon for missionaries with no photo, a label above the name that never shows on featured, 2 per row on tablets, and the phone card. EP-2326 | Tim     |

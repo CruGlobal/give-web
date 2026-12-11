@@ -1,0 +1,81 @@
+<article class="designation-card" aria-labelledby="{{ $ctrl.nameId }}">
+  <div class="designation-card__image" ng-switch="$ctrl.image">
+    <svg
+      ng-switch-when="person-icon"
+      class="designation-card__icon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"
+      ></path>
+    </svg>
+    <img
+      ng-switch-when="photo"
+      class="designation-card__photo"
+      ng-src="{{ $ctrl.card.photo }}"
+      loading="lazy"
+      alt=""
+    />
+    <img
+      ng-switch-when="logo"
+      class="designation-card__logo"
+      ng-src="{{ $ctrl.logoUrl }}"
+      alt=""
+    />
+    <img
+      ng-switch-when="thumbnail"
+      class="designation-card__photo"
+      desig-src="{{ $ctrl.card.designationNumber }}"
+      campaign-page="{{ $ctrl.campaignPage }}"
+      loading="lazy"
+      alt=""
+    />
+  </div>
+
+  <div class="designation-card__body">
+    <p ng-if="$ctrl.label" class="designation-card__label">
+      {{ $ctrl.label | translate }}
+    </p>
+    <h3 class="designation-card__name">
+      <a id="{{ $ctrl.nameId }}" ng-href="{{ $ctrl.href }}"
+        >{{ $ctrl.card.name }}</a
+      >
+    </h3>
+    <p
+      ng-if="$ctrl.kind === 'ministry' && $ctrl.line"
+      class="designation-card__summary"
+    >
+      {{ $ctrl.line }}
+    </p>
+    <div class="designation-card__meta">
+      <p
+        ng-if="$ctrl.kind === 'person' && $ctrl.line"
+        class="designation-card__line"
+      >
+        {{ $ctrl.line }}
+      </p>
+      <p class="designation-card__number">
+        #{{ $ctrl.card.designationNumber }}
+      </p>
+    </div>
+    <div class="designation-card__actions">
+      <product-config
+        product-code="{{ $ctrl.card.designationNumber }}"
+        campaign-page="{{ $ctrl.card.campaignPage || '' }}"
+        described-by="{{ $ctrl.nameId }}"
+        button-label="{{ 'Give a gift' | translate }}"
+        button-size="sm"
+      ></product-config>
+      <a
+        class="designation-card__more"
+        ng-href="{{ $ctrl.href }}"
+        ng-click="$ctrl.detailsClicked()"
+        aria-describedby="{{ $ctrl.nameId }}"
+        translate
+        >Learn more</a
+      >
+    </div>
+  </div>
+</article>

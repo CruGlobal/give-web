@@ -37,7 +37,7 @@
     </div>
   </div>
 
-  <!-- Results area. T13 swaps the list for the card grid, T26 adds scrolling. -->
+  <!-- Results area. T26 adds scrolling. -->
   <div class="give-search__results">
     <p
       ng-if="$ctrl.searchParams.first_name || $ctrl.searchParams.last_name"
@@ -95,39 +95,12 @@
       class="give-search__found"
       aria-busy="{{ $ctrl.loading ? 'true' : 'false' }}"
     >
-      <ul ng-if="$ctrl.results.length" class="give-search__list">
-        <li
-          class="give-search__item"
-          ng-repeat="r in $ctrl.results track by $index"
-        >
-          <div class="give-search__meta">
-            <a
-              id="give-search-result-{{ $index }}"
-              class="give-search__name"
-              ng-href="{{ $ctrl.buildVanity(r.path) }}"
-              >{{ r.name }}</a
-            >
-            <span class="give-search__number">#{{ r.designationNumber }}</span>
-          </div>
-          <div class="give-search__actions">
-            <product-config
-              product-code="{{ r.designationNumber }}"
-              campaign-page="{{ r.campaignPage }}"
-              described-by="give-search-result-{{ $index }}"
-              button-label="Give a Gift"
-              button-size="sm"
-            ></product-config>
-            <a
-              class="give-search__more"
-              ng-href="{{ $ctrl.buildVanity(r.path) }}"
-              ng-click="$ctrl.productViewDetailsAnalyticsEvent(r)"
-              aria-describedby="give-search-result-{{ $index }}"
-              translate
-              >Learn more</a
-            >
-          </div>
-        </li>
-      </ul>
+      <!-- Labels only on All, where card types are mixed. -->
+      <designation-grid
+        ng-if="$ctrl.results.length"
+        cards="$ctrl.results"
+        show-badges="!$ctrl.searchParams.type"
+      ></designation-grid>
     </div>
   </div>
 

@@ -528,40 +528,6 @@ describe('searchPage', () => {
         expect(() => $ctrl.$onDestroy()).not.toThrow();
       });
     });
-
-    describe('productViewDetailsAnalyticsEvent', () => {
-      it('fires the details event for the result', () => {
-        $ctrl.productViewDetailsAnalyticsEvent(PEOPLE[0]);
-
-        expect(analyticsFactory.productViewDetailsEvent).toHaveBeenCalledWith(
-          PEOPLE[0],
-        );
-      });
-    });
-
-    describe('buildVanity', () => {
-      it('should replace a full url with a proper vanity', () => {
-        expect(
-          $ctrl.buildVanity(
-            'https://localhost.cru.org/designations/0/1/2/3/4/0123456.html',
-          ),
-        ).toEqual('https://localhost.cru.org/0123456');
-      });
-
-      it('should not break an already-vanity url', () => {
-        const fullUrl = 'https://localhost.cru.org/0123456';
-        expect($ctrl.buildVanity(fullUrl)).toEqual(fullUrl);
-      });
-
-      it('should not break a non-staff page url', () => {
-        const fullUrl = 'https://localhost.cru.org/give-all-money-now';
-        expect($ctrl.buildVanity(fullUrl)).toEqual(fullUrl);
-      });
-
-      it('returns an empty string for a missing path', () => {
-        expect($ctrl.buildVanity(null)).toEqual('');
-      });
-    });
   });
 
   describe('live region', () => {
@@ -613,12 +579,12 @@ describe('searchPage', () => {
       ).toBeNull();
     });
 
-    it('keeps the result list inside a busy-marked area', () => {
+    it('keeps the result grid inside a busy-marked area', () => {
       render('/search-results.html?q=smith');
 
       const busy = Array.from(element[0].querySelectorAll('[aria-busy]'));
       expect(busy.length).toBeGreaterThan(0);
-      expect(busy.some((el) => el.querySelector('.give-search__list'))).toBe(
+      expect(busy.some((el) => el.querySelector('designation-grid'))).toBe(
         true,
       );
     });
@@ -742,6 +708,266 @@ describe('searchPage', () => {
       expect(designationsService.ministriesList).toHaveBeenCalledWith(
         '/give/find-a-missionary',
       );
+    });
+  });
+
+  describe('C11 results in the card grid', () => {
+    const TWO_PEOPLE = [
+      PEOPLE[0],
+      {
+        name: 'Ann Lee',
+        designationNumber: '0999999',
+        path: '/designations/0/9/9/9/9/0999999.html',
+        facet: 'person',
+      },
+    ];
+    let $compile,
+      $rootScope,
+      $location,
+      designationsService,
+      analyticsFactory,
+      element;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$compile_,
+      _$rootScope_,
+      _$location_,
+      _designationsService_,
+      _analyticsFactory_,
+    ) => {
+      $compile = _$compile_;
+      $rootScope = _$rootScope_;
+      $location = _$location_;
+      designationsService = _designationsService_;
+      analyticsFactory = _analyticsFactory_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(TWO_PEOPLE));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+    }));
+
+    const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const all = (selector, root = element[0]) =>
+      Array.from(root.querySelectorAll(selector));
+    const render = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+      element = $compile('<search-page></search-page>')($rootScope.$new());
+      $rootScope.$digest();
+    };
+    const goTo = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+    };
+    const labels = (word) =>
+      all('*').filter(
+        (el) =>
+          norm(el.textContent) === word &&
+          !Array.from(el.children).some((c) => norm(c.textContent) === word),
+      );
+    const cardNames = () =>
+      all('designation-grid li designation-card').map((card) =>
+        norm(
+          card.querySelector('h1 a, h2 a, h3 a, h4 a, h5 a, h6 a').textContent,
+        ),
+      );
+    const learnMore = (root) =>
+      all('a', root).find((a) => norm(a.textContent) === 'Learn more');
+    const liveText = () =>
+      norm(element[0].querySelector('[aria-live]').textContent);
+
+    it('C11.1 shows the results as cards in the grid, in order', () => {
+      render('/search-results.html?q=smith');
+
+      expect(all('designation-grid')).toHaveLength(1);
+      expect(all('designation-grid li designation-card')).toHaveLength(2);
+      expect(cardNames()).toEqual(['John and Jane Smith', 'Ann Lee']);
+    });
+
+    it('C11.2 leaves no copy of the old list', () => {
+      render('/search-results.html?q=smith');
+
+      all('product-config').forEach((el) =>
+        expect(el.closest('designation-card')).not.toBeNull(),
+      );
+      ['John and Jane Smith', 'Ann Lee'].forEach((name) => {
+        const links = all('a').filter((a) => norm(a.textContent) === name);
+        expect(links).toHaveLength(1);
+        expect(links[0].closest('designation-card')).not.toBeNull();
+      });
+    });
+
+    it('C11.3 labels missionaries on the All tab', () => {
+      render('/search-results.html?q=smith');
+
+      expect(labels('Missionary')).toHaveLength(2);
+    });
+
+    it('C11.4 labels ministries on the All tab with no search', () => {
+      render('/search-results.html');
+
+      expect(labels('Ministry')).toHaveLength(1);
+    });
+
+    it.each([
+      '/search-results.html?type=people&q=smith',
+      '/search-results.html?fName=John&lName=Smith',
+    ])('C11.5 shows no labels on Missionaries at %s', (url) => {
+      render(url);
+
+      expect(all('designation-card')).toHaveLength(2);
+      expect(labels('Missionary')).toHaveLength(0);
+    });
+
+    it('C11.6 shows no labels on Ministries', () => {
+      render('/search-results.html?type=ministries');
+
+      expect(all('designation-card')).toHaveLength(1);
+      expect(labels('Ministry')).toHaveLength(0);
+    });
+
+    it('C11.7 shows no labels on Featured', () => {
+      designationsService.productSearch.mockReturnValue(Observable.of(PEOPLE));
+      render('/search-results.html?type=featured');
+
+      expect(all('designation-card')).toHaveLength(1);
+      expect(labels('Missionary')).toHaveLength(0);
+      expect(labels('Ministry')).toHaveLength(0);
+    });
+
+    it('C11.8 turns labels off and on as the tab changes', () => {
+      render('/search-results.html?q=smith');
+      expect(labels('Missionary')).toHaveLength(2);
+
+      goTo('/search-results.html?type=ministries&q=smith');
+      expect(all('designation-card')).toHaveLength(2);
+      expect(labels('Missionary')).toHaveLength(0);
+
+      goTo('/search-results.html?q=smith');
+      expect(labels('Missionary')).toHaveLength(2);
+    });
+
+    it('C11.9 keeps the grid in the busy area and out of the live region', () => {
+      render('/search-results.html?q=smith');
+
+      const grid = element[0].querySelector('designation-grid');
+      expect(grid.closest('[aria-busy]')).not.toBeNull();
+      expect(grid.closest('[aria-live]')).toBeNull();
+      expect(all('[aria-live]')).toHaveLength(1);
+      expect(
+        element[0]
+          .querySelector('[aria-live]')
+          .querySelector('a, button, product-config, designation-card'),
+      ).toBeNull();
+    });
+
+    it('C11.10 keeps the loading text and shows no cards or placeholders while loading', () => {
+      designationsService.productSearch.mockReturnValue(new Subject());
+      render('/search-results.html?q=smith');
+
+      expect(liveText()).toMatch(/loading/i);
+      expect(all('designation-card')).toHaveLength(0);
+      expect(all('designation-grid li')).toHaveLength(0);
+    });
+
+    it('C11.11 shows the no results message and no cards', () => {
+      designationsService.productSearch.mockReturnValue(Observable.of([]));
+      render('/search-results.html?q=zzzz');
+
+      expect(liveText()).toContain(
+        'Your search did not find any results. Please try again.',
+      );
+      expect(all('designation-card')).toHaveLength(0);
+    });
+
+    it('C11.12 shows the Missionaries intro with no cards and no requests', () => {
+      render('/search-results.html?type=people');
+
+      expect(norm(element[0].textContent)).toContain(
+        'You can search our staff by first or last name.',
+      );
+      expect(all('designation-card')).toHaveLength(0);
+      expect(designationsService.productSearch).not.toHaveBeenCalled();
+      expect(designationsService.ministriesList).not.toHaveBeenCalled();
+    });
+
+    it('C11.13 shows the error message and no cards', () => {
+      designationsService.productSearch.mockReturnValue(
+        Observable.throw(new Error('boom')),
+      );
+      render('/search-results.html?q=smith');
+
+      expect(liveText()).toContain(
+        'An error occurred while processing your search query. Please try again.',
+      );
+      expect(all('designation-card')).toHaveLength(0);
+    });
+
+    it('C11.14 sends exactly one details event per Learn more click', () => {
+      render('/search-results.html?q=smith');
+
+      const root = element[0];
+      const stop = (event) => event.preventDefault();
+      root.addEventListener('click', stop, true);
+      learnMore(all('designation-card')[0]).dispatchEvent(
+        new MouseEvent('click', { bubbles: true, cancelable: true }),
+      );
+      root.removeEventListener('click', stop, true);
+
+      expect(analyticsFactory.productViewDetailsEvent).toHaveBeenCalledTimes(1);
+      expect(analyticsFactory.productViewDetailsEvent).toHaveBeenCalledWith(
+        TWO_PEOPLE[0],
+      );
+    });
+
+    it('C11.15 links an AEM path the same way the old page did', () => {
+      render('/search-results.html?q=smith');
+
+      const card = all('designation-card')[0];
+      const name = all('a', card).find(
+        (a) => norm(a.textContent) === 'John and Jane Smith',
+      );
+      expect(name.getAttribute('href')).toEqual('/content/give/us/en/0123456');
+      expect(learnMore(card).getAttribute('href')).toEqual(
+        '/content/give/us/en/0123456',
+      );
+    });
+
+    it("C11.16 points every card's buttons at its own name", () => {
+      render('/search-results.html?q=smith');
+
+      const cards = all('designation-card');
+      expect(cards).toHaveLength(2);
+      const ids = cards.map((card) => {
+        const name = norm(
+          card.querySelector('h1 a, h2 a, h3 a, h4 a, h5 a, h6 a').textContent,
+        );
+        const give = card.querySelector('product-config');
+        const refs = [
+          give.getAttribute('described-by'),
+          learnMore(card).getAttribute('aria-describedby'),
+        ];
+        const button = give.querySelector('button');
+        if (button) {
+          refs.push(button.getAttribute('aria-describedby'));
+        }
+        refs.forEach((id) => {
+          expect(id).toBeTruthy();
+          const targets = all(`[id="${id}"]`);
+          expect(targets).toHaveLength(1);
+          expect(norm(targets[0].textContent)).toEqual(name);
+        });
+        return refs[0];
+      });
+      expect(new Set(ids).size).toEqual(cards.length);
     });
   });
 });
