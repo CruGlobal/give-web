@@ -126,4 +126,307 @@
     align-items: center;
     gap: 8px;
   }
+
+  // Card grid (EP-2326): 1 per row on phones, 2 on tablets, 4 from 1050px.
+  // Cards in a row share one height, with their buttons at the bottom.
+  .designation-grid {
+    display: grid;
+    padding: 0;
+    margin: 0;
+    gap: 16px;
+    grid-template-columns: minmax(0, 1fr);
+    list-style: none;
+
+    @media (min-width: 768px) {
+      gap: 24px;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    @media (min-width: 1050px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  .designation-grid__item,
+  designation-card {
+    display: flex;
+    min-width: 0;
+  }
+
+  designation-card {
+    width: 100%;
+  }
+
+  .designation-card {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    width: 100%;
+    flex-direction: column;
+    border-radius: 12px;
+    background: $colorCru-white;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+  }
+
+  .designation-card__image {
+    display: flex;
+    overflow: hidden;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    aspect-ratio: 16 / 9;
+    background: $colorGrayscale-sand;
+  }
+
+  .designation-card__photo {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .designation-card__logo {
+    width: 34%;
+    max-width: 120px;
+    height: auto;
+  }
+
+  .designation-card__icon {
+    width: 22%;
+    max-width: 64px;
+    fill: $colorGrayscale-slate;
+  }
+
+  .designation-card__body {
+    display: flex;
+    min-width: 0;
+    flex: 1;
+    flex-direction: column;
+    padding: 16px 20px 20px;
+  }
+
+  .designation-card__label {
+    margin: 0 0 4px;
+    color: $colorGrayscale-black;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+    text-transform: uppercase;
+  }
+
+  .designation-card__name {
+    margin: 0 0 8px;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 21px;
+    font-weight: 700;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+
+    a {
+      color: inherit;
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+  }
+
+  .designation-card__summary {
+    display: -webkit-box;
+    overflow: hidden;
+    margin: 0 0 8px;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow-wrap: anywhere;
+  }
+
+  .designation-card__meta {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .designation-card__line {
+    margin: 0 0 8px;
+    overflow-wrap: anywhere;
+  }
+
+  .designation-card__number {
+    margin: 0 0 16px;
+    color: $colorGrayscale-slate;
+    font-size: 14px;
+  }
+
+  .designation-card__actions {
+    display: grid;
+    margin-top: auto;
+    gap: 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    product-config {
+      display: flex;
+      min-width: 0;
+    }
+
+    .btn,
+    .designation-card__more {
+      display: flex;
+      width: 100%;
+      height: 40px;
+      align-items: center;
+      justify-content: center;
+      padding: 0 6px;
+      border: 2px solid $colorCru-gold;
+      border-radius: 0;
+      color: $colorGrayscale-black;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      line-height: 1;
+      text-decoration: none;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+
+    .btn {
+      background: $colorCru-gold;
+    }
+
+    .designation-card__more {
+      background: $colorCru-white;
+
+      &:hover {
+        background: lighten($colorCru-gold, 40%);
+      }
+    }
+  }
+
+  .designation-card__name a,
+  .designation-card__actions .btn,
+  .designation-card__more {
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
+    }
+  }
+
+  // Placeholder cards while the first results load.
+  .designation-card--skeleton .designation-card__image {
+    background: $colorGrayscale-stone;
+  }
+
+  .designation-card__bone {
+    display: block;
+    height: 12px;
+    border-radius: 6px;
+    margin: 0 0 10px;
+    animation: designation-card-pulse 1.4s ease-in-out infinite;
+    background: $colorGrayscale-stone;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+
+  .designation-card__bone--name {
+    width: 70%;
+    height: 20px;
+  }
+
+  .designation-card__bone--line {
+    width: 90%;
+  }
+
+  .designation-card__bone--number {
+    width: 35%;
+  }
+
+  .designation-card__bone--buttons {
+    height: 40px;
+    border-radius: 0;
+    margin: auto 0 0;
+  }
+
+  // Phones: a horizontal card with no buttons or summary. The name link is
+  // stretched over the whole card, so the card is one tap target and one
+  // tab stop.
+  @media (max-width: 767px) {
+    .designation-card {
+      flex-direction: row;
+      align-items: center;
+      padding: 12px;
+      gap: 14px;
+
+      &:focus-within {
+        outline: 2px solid $colorGrayscale-black;
+        outline-offset: 2px;
+      }
+    }
+
+    .designation-card__image {
+      width: 112px;
+      border-radius: 8px;
+      aspect-ratio: 4 / 3;
+    }
+
+    .designation-card__logo {
+      width: 60%;
+    }
+
+    .designation-card__icon {
+      width: 38%;
+    }
+
+    .designation-card__body {
+      padding: 0;
+    }
+
+    .designation-card__name {
+      margin: 0 0 4px;
+      font-size: 18px;
+
+      a::after {
+        position: absolute;
+        content: '';
+        inset: 0;
+      }
+
+      a:focus-visible {
+        outline: none;
+      }
+    }
+
+    .designation-card__summary,
+    .designation-card__actions,
+    .designation-card__bone--line,
+    .designation-card__bone--buttons {
+      display: none;
+    }
+
+    .designation-card__meta {
+      flex-flow: row wrap;
+      align-items: baseline;
+    }
+
+    .designation-card__line,
+    .designation-card__number {
+      margin: 0;
+      color: $colorGrayscale-slate;
+      font-size: 13px;
+    }
+
+    .designation-card__line + .designation-card__number::before {
+      margin: 0 6px;
+      color: $colorGrayscale-rock;
+      content: '|';
+    }
+  }
+}
+
+@keyframes designation-card-pulse {
+  50% {
+    opacity: 0.5;
+  }
 }
