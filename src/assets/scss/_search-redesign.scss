@@ -122,9 +122,9 @@
     overflow: hidden;
     width: 100%;
     flex-direction: column;
-    border-radius: 12px;
+    border-radius: 10px;
     background: $colorCru-white;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
   }
 
   .designation-card__image {
@@ -201,7 +201,9 @@
     overflow: hidden;
     margin: 0 0 8px;
     -webkit-box-orient: vertical;
+    font-size: 14px;
     -webkit-line-clamp: 3;
+    line-height: 22px;
     overflow-wrap: anywhere;
   }
 
@@ -215,9 +217,10 @@
     overflow-wrap: anywhere;
   }
 
+  // Black at 60%, as in the design: 5.7:1 on white, so small text passes AA.
   .designation-card__number {
     margin: 0 0 16px;
-    color: $colorGrayscale-slate;
+    color: rgba($colorGrayscale-black, 0.6);
     font-size: 14px;
   }
 
@@ -254,6 +257,10 @@
 
     .btn {
       background: $colorCru-gold;
+
+      &:hover {
+        background: darken($colorCru-gold, 6%);
+      }
     }
 
     .designation-card__more {
@@ -319,6 +326,7 @@
       flex-direction: row;
       align-items: center;
       padding: 12px;
+      border-radius: 14px;
       gap: 14px;
 
       &:focus-within {
@@ -375,7 +383,7 @@
     .designation-card__line,
     .designation-card__number {
       margin: 0;
-      color: $colorGrayscale-slate;
+      color: rgba($colorGrayscale-black, 0.6);
       font-size: 13px;
     }
 
