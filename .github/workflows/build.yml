@@ -12,6 +12,13 @@ on:
         description: Deploy image after building?
         required: true
         default: 'false'
+      environment:
+        type: choice
+        description: Where to deploy (master always deploys to production)
+        options:
+          - staging
+          - dev
+        default: staging
 
 permissions:
   id-token: write
@@ -92,7 +99,7 @@ jobs:
     name: 🚀 Deploy app
     runs-on: ubuntu-latest
     environment:
-      name: ${{ (github.ref == 'refs/heads/master' && 'production') || 'staging' }}
+      name: ${{ (github.ref == 'refs/heads/master' && 'production') || inputs.environment || 'staging' }}
     needs: [lint, test]
     if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/staging')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.auto-deploy == 'true')
     steps:
