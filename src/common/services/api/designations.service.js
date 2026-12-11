@@ -20,6 +20,26 @@ const serviceName = 'designationsService';
 const SEARCH_RESULT_LIMIT = 10000;
 const DEFAULT_BATCH_SIZE = 24;
 
+// Every field of the Card in docs/search-redesign/contracts.md section 2, empty.
+// Both Card builders start from it, so a new field is never missing from one.
+const EMPTY_CARD = Object.freeze({
+  key: null,
+  facet: null,
+  name: null,
+  designationNumber: null,
+  campaignPage: null,
+  replacementDesignationNumber: null,
+  path: null,
+  type: null,
+  orgId: null,
+  ministry: null,
+  startDate: null,
+  startMonth: null,
+  hasCoverPhoto: null,
+  summary: null,
+  photo: null,
+});
+
 // has_cover_photo is 1 or 0, or '1' or '0' when the gateway passes the
 // CloudSearch field through as a string. Missing means not re-indexed yet.
 function coverPhotoFlag(value) {
@@ -35,6 +55,7 @@ function toCard(hit) {
   const code = hit.id ? hit.id.split('/').pop().replace('.html', '') : '';
   const campaignPage = code && code !== hit.designation_number ? code : null;
   return {
+    ...EMPTY_CARD,
     key: campaignPage
       ? `${designationNumber}|${campaignPage}`
       : designationNumber,
@@ -59,8 +80,6 @@ function toCard(hit) {
       ? moment.utc(hit.start_date).format('YYYY-MM-01')
       : null,
     hasCoverPhoto: coverPhotoFlag(hit.has_cover_photo),
-    summary: null,
-    photo: null,
   };
 }
 
@@ -385,19 +404,13 @@ class DesignationsService {
           const ministry = JSON.parse(item);
           const designationNumber = ministry.designationNumber || null;
           return {
+            ...EMPTY_CARD,
             key: designationNumber,
             facet: 'ministry',
             name: ministry.name || null,
             designationNumber,
-            campaignPage: null,
-            replacementDesignationNumber: null,
             path: ministry.path || null,
-            type: null,
             orgId: 'cru',
-            ministry: null,
-            startDate: null,
-            startMonth: null,
-            hasCoverPhoto: null,
             summary: ministry.summary || null,
             photo: ministry.photo || null,
           };
