@@ -181,6 +181,14 @@ const AIA_ITEM = {
   designationNumber: '0123459',
   path: '/aia',
 };
+// Matches no hit. Listed first so a join by position, not number, goes wrong.
+const DECOY_ITEM = {
+  name: 'Decoy Ministry',
+  designationNumber: '0123460',
+  path: '/decoy',
+  summary: 'Decoy summary',
+  photo: '/content/dam/give/decoy.jpg',
+};
 
 const searchAnswer = (hits, found = hits.length, start = 0) => ({
   start,
@@ -389,6 +397,22 @@ describe('EP-2328 answer key: designationsService', () => {
       },
     );
 
+    it("AC4: leaves the caller's params object as it was, so later batches keep pagePath", () => {
+      const params = {
+        keyword: 'smith',
+        type: 'ministries',
+        first_name: 'John',
+        last_name: 'Doe',
+        start: 24,
+        pagePath: PAGE_PATH,
+      };
+      const before = { ...params };
+
+      search(params);
+
+      expect(params).toEqual(before);
+    });
+
     it('Item 1 (kept from today): productSearch still uses the $http cache', () => {
       search({ keyword: 'smith' });
       search({ keyword: 'smith' });
@@ -483,6 +507,26 @@ describe('EP-2328 answer key: designationsService', () => {
       );
     });
 
+    it('AC7: name is the title, or the description when there is no title', () => {
+      const cards = searchCards([
+        personHit({
+          designation_number: numberFor(1),
+          title: 'Title Wins',
+          description: 'Not This',
+        }),
+        personHit({
+          designation_number: numberFor(2),
+          title: undefined,
+          description: 'Description Only',
+        }),
+      ]);
+
+      expect(cards.map((c) => c.name)).toEqual([
+        'Title Wins',
+        'Description Only',
+      ]);
+    });
+
     it('AC8: key is the designation number, or number|campaignPage for a campaign hit', () => {
       const cards = searchCards([
         personHit(),
@@ -544,7 +588,7 @@ describe('EP-2328 answer key: designationsService', () => {
     });
 
     it("AC11: hasCoverPhoto is true for 1 and '1', false for 0 and '0', null when missing or anything else", () => {
-      const values = [1, '1', 0, '0', undefined, 'yes', 2];
+      const values = [1, '1', 0, '0', undefined, null, '', 'yes', 2];
       const cards = searchCards(
         values.map((value, i) =>
           personHit({
@@ -559,6 +603,8 @@ describe('EP-2328 answer key: designationsService', () => {
         true,
         false,
         false,
+        null,
+        null,
         null,
         null,
         null,
@@ -592,9 +638,14 @@ describe('EP-2328 answer key: designationsService', () => {
             personHit(),
             ministryHit(),
             ministryHit({ designation_number: '0999999', title: 'Not Listed' }),
+            // Same number as the listed ministry, but not a ministry hit.
+            featuredHit({ designation_number: '0763355' }),
           ]),
         ];
-        routes.list = [200, listAnswer([AIA_ITEM, GREATEST_NEEDS_ITEM])];
+        routes.list = [
+          200,
+          listAnswer([DECOY_ITEM, AIA_ITEM, GREATEST_NEEDS_ITEM]),
+        ];
 
         const cards = cardsOf(
           onlyValue(search({ keyword: 'cru', type, pagePath: PAGE_PATH })),
@@ -615,8 +666,41 @@ describe('EP-2328 answer key: designationsService', () => {
             photo: null,
           }),
         );
+        expect(cards[3]).toEqual(
+          expect.objectContaining({
+            facet: 'featured',
+            designationNumber: '0763355',
+            summary: null,
+            photo: null,
+          }),
+        );
       },
     );
+
+    it('AC13: later batches and an earlier ministriesList call for the same page reuse one list request', () => {
+      routes.list = [200, listAnswer([GREATEST_NEEDS_ITEM])];
+      routes.search = [200, searchAnswer([ministryHit()], 48, 0)];
+
+      onlyValue(list(PAGE_PATH));
+      const first = cardsOf(
+        onlyValue(search({ keyword: 'cru', pagePath: PAGE_PATH })),
+      );
+      routes.search = [200, searchAnswer([ministryHit()], 48, 24)];
+      const second = cardsOf(
+        onlyValue(search({ keyword: 'cru', start: 24, pagePath: PAGE_PATH })),
+      );
+
+      expect(searchRequests()).toHaveLength(2);
+      expect(listRequests()).toHaveLength(1);
+      [first, second].forEach((cards) =>
+        expect(cards[0]).toEqual(
+          expect.objectContaining({
+            summary: 'Where the need is greatest',
+            photo: '/content/dam/give/greatest-needs.jpg',
+          }),
+        ),
+      );
+    });
 
     it('AC14: without pagePath, no ministries list request is made', () => {
       routes.search = [200, searchAnswer([ministryHit()])];
@@ -653,6 +737,7 @@ describe('EP-2328 answer key: designationsService', () => {
         404,
         '<!DOCTYPE html><html><body>Not found</body></html>',
       ],
+      ['an answer with no ministries key', 200, {}],
     ])(
       'AC15: if the ministries list fails (%s), productSearch still resolves with summary and photo null',
       (_, status, body) => {
