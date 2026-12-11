@@ -44,7 +44,11 @@ class GiftSearchViewController {
       .switchMap((query) => {
         // switchMap cancels the existing observable when a new event arrives and uses the latest
         if (query) {
-          return this.designationsService.productSearch({ keyword: query });
+          // 100 keeps the list the pickers showed before search paged at 24.
+          return this.designationsService.productSearch({
+            keyword: query,
+            size: 100,
+          });
         } else {
           this.$scope.$apply(() => {
             this.searchState = 'initial';
@@ -54,8 +58,8 @@ class GiftSearchViewController {
       })
       .subscribe(
         (results) => {
-          if (results.length) {
-            this.results = map(results, (result) => ({
+          if (results.hits.length) {
+            this.results = map(results.hits, (result) => ({
               designationNumber: result.designationNumber,
               designationName: result.name,
             }));

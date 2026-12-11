@@ -735,4 +735,49 @@ describe('analytics factory', () => {
       ).toEqual((51.2 - 50).toFixed(2));
     });
   });
+
+  describe('search', () => {
+    // One batch of 24 hits from a search that found 1032 in all
+    const hits = Array.from({ length: 24 }, (_, i) => ({
+      designationNumber: String(559810 + i).padStart(7, '0'),
+    }));
+
+    it('reports the term, the tab and found, not the hits in the batch', () => {
+      self.analyticsFactory.search(
+        { keyword: 'smith', type: 'people' },
+        { hits, found: 1032, start: 0, next: 24 },
+      );
+
+      expect(self.$window.digitalData.page.pageInfo).toEqual({
+        onsiteSearchTerm: 'smith',
+        onsiteSearchFilter: 'people',
+        onsiteSearchResults: 1032,
+      });
+    });
+
+    it.each([
+      ['found is 0', { hits: [], found: 0, start: 0, next: null }],
+      ['found is missing', { hits }],
+      ['there is no answer', undefined],
+    ])('reports 0 results when %s', (_, results) => {
+      self.analyticsFactory.search({ keyword: 'zzzz' }, results);
+
+      expect(
+        self.$window.digitalData.page.pageInfo.onsiteSearchResults,
+      ).toEqual(0);
+    });
+
+    it.each([
+      ['there is no page yet', undefined],
+      ['the page has no pageInfo yet', {}],
+    ])('adds found to digitalData when %s', (_, page) => {
+      self.$window.digitalData.page = page;
+
+      self.analyticsFactory.search(undefined, { hits, found: 1032 });
+
+      expect(self.$window.digitalData.page).toEqual({
+        pageInfo: { onsiteSearchResults: 1032 },
+      });
+    });
+  });
 });

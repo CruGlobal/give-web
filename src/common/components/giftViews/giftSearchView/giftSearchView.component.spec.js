@@ -54,17 +54,22 @@ describe('giftSearchView', () => {
 
     it('should submit a query and load the result array', () => {
       self.controller.designationsService.productSearch.mockReturnValue(
-        Observable.of([
-          { name: 'A', designationNumber: '01234567' },
-          { name: 'B', designationNumber: '76543210' },
-        ]),
+        Observable.of({
+          hits: [
+            { name: 'A', designationNumber: '01234567' },
+            { name: 'B', designationNumber: '76543210' },
+          ],
+          found: 2,
+          start: 0,
+          next: null,
+        }),
       );
       self.controller.searchSubject.next('Joe');
       self.scheduler.flush();
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joe' });
+      ).toHaveBeenCalledWith({ keyword: 'Joe', size: 100 });
       expect(self.controller.results).toEqual([
         { designationName: 'A', designationNumber: '01234567' },
         { designationName: 'B', designationNumber: '76543210' },
@@ -75,14 +80,14 @@ describe('giftSearchView', () => {
 
     it('should submit a query and handle an empty response', () => {
       self.controller.designationsService.productSearch.mockReturnValue(
-        Observable.of([]),
+        Observable.of({ hits: [], found: 0, start: 0, next: null }),
       );
       self.controller.searchSubject.next('Joe');
       self.scheduler.flush();
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joe' });
+      ).toHaveBeenCalledWith({ keyword: 'Joe', size: 100 });
       expect(self.controller.results).toBeUndefined();
       expect(self.controller.searchState).toEqual('no-results');
     });
@@ -96,7 +101,7 @@ describe('giftSearchView', () => {
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joe' });
+      ).toHaveBeenCalledWith({ keyword: 'Joe', size: 100 });
       expect(self.controller.results).toBeUndefined();
       expect(self.controller.searchState).toEqual('error');
       expect(self.controller.$log.error.logs[0]).toEqual([
@@ -119,7 +124,7 @@ describe('giftSearchView', () => {
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'J' });
+      ).toHaveBeenCalledWith({ keyword: 'J', size: 100 });
       self.controller.designationsService.productSearch.mockClear();
 
       self.controller.searchSubject.next('Jo');
@@ -137,7 +142,7 @@ describe('giftSearchView', () => {
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joe' });
+      ).toHaveBeenCalledWith({ keyword: 'Joe', size: 100 });
       expect(
         self.controller.designationsService.productSearch.mock.calls.length,
       ).toEqual(1);
@@ -150,7 +155,7 @@ describe('giftSearchView', () => {
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joe' });
+      ).toHaveBeenCalledWith({ keyword: 'Joe', size: 100 });
       self.controller.designationsService.productSearch.mockClear();
 
       self.controller.searchSubject.next('Joe');
@@ -168,7 +173,7 @@ describe('giftSearchView', () => {
 
       expect(
         self.controller.designationsService.productSearch,
-      ).toHaveBeenCalledWith({ keyword: 'Joey' });
+      ).toHaveBeenCalledWith({ keyword: 'Joey', size: 100 });
     });
 
     it('should set the state to initial on an empty query', () => {

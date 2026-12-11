@@ -20,7 +20,7 @@ export default {
       primary_middle_name: 'Lee',
       secondary_first_name: 'Jane',
       secondary_last_name: 'Doe',
-      replacement_designation_number: '0559827',
+      replacement_designation: '0559827',
     },
   ],
 };

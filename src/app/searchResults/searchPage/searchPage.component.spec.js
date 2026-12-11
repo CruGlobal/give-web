@@ -23,6 +23,8 @@ const MINISTRIES = [
     facet: 'ministry',
   },
 ];
+// productSearch answers with the hits and paging info, not a bare array.
+const answer = (hits) => ({ hits, found: hits.length, start: 0, next: null });
 
 const noQuery = (type) => ({
   keyword: undefined,
@@ -125,7 +127,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -405,9 +407,12 @@ describe('searchPage', () => {
         $ctrl.runSearch();
 
         const sent = designationsService.productSearch.mock.calls[0][0];
-        expect(sent).toEqual(params);
+        expect(sent).toEqual({ ...params, pagePath: '/search-results' });
         expect(sent).not.toBe($ctrl.searchParams);
-        expect(analyticsFactory.search).toHaveBeenCalledWith(sent, PEOPLE);
+        expect(analyticsFactory.search).toHaveBeenCalledWith(
+          params,
+          answer(PEOPLE),
+        );
         expect($ctrl.results).toEqual(PEOPLE);
         expect($ctrl.loading).toBe(false);
       });
@@ -459,14 +464,14 @@ describe('searchPage', () => {
         const older = new Subject();
         designationsService.productSearch
           .mockReturnValueOnce(older)
-          .mockReturnValueOnce(Observable.of(MINISTRIES));
+          .mockReturnValueOnce(Observable.of(answer(MINISTRIES)));
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'smith' });
         $ctrl.runSearch();
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
         $ctrl.runSearch();
 
         expect(older.observers).toHaveLength(0);
-        older.next(PEOPLE);
+        older.next(answer(PEOPLE));
         expect($ctrl.results).toEqual(MINISTRIES);
         expect(analyticsFactory.search).toHaveBeenCalledTimes(1);
       });
@@ -552,7 +557,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -597,7 +602,7 @@ describe('searchPage', () => {
       expect(liveRegions()).toHaveLength(1);
       expect(liveText()).toMatch(/loading/i);
 
-      $rootScope.$apply(() => pending.next([]));
+      $rootScope.$apply(() => pending.next(answer([])));
 
       expect(liveText()).toContain(
         'Your search did not find any results. Please try again.',
@@ -638,7 +643,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(PEOPLE));
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -748,7 +753,7 @@ describe('searchPage', () => {
         .mockReturnValue(Observable.of(MINISTRIES));
       jest
         .spyOn(designationsService, 'productSearch')
-        .mockReturnValue(Observable.of(TWO_PEOPLE));
+        .mockReturnValue(Observable.of(answer(TWO_PEOPLE)));
       ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
         (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
       );
@@ -835,7 +840,9 @@ describe('searchPage', () => {
     });
 
     it('C11.7 shows no labels on Featured', () => {
-      designationsService.productSearch.mockReturnValue(Observable.of(PEOPLE));
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(answer(PEOPLE)),
+      );
       render('/search-results.html?type=featured');
 
       expect(all('designation-card')).toHaveLength(1);
@@ -879,7 +886,9 @@ describe('searchPage', () => {
     });
 
     it('C11.11 shows the no results message and no cards', () => {
-      designationsService.productSearch.mockReturnValue(Observable.of([]));
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(answer([])),
+      );
       render('/search-results.html?q=zzzz');
 
       expect(liveText()).toContain(
@@ -968,6 +977,134 @@ describe('searchPage', () => {
         return refs[0];
       });
       expect(new Set(ids).size).toEqual(cards.length);
+    });
+  });
+
+  describe('search answer', () => {
+    const ANSWER = { hits: PEOPLE, found: 1032, start: 0, next: 24 };
+    let mount, designationsService, analyticsFactory;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$componentController_,
+      $location,
+      $rootScope,
+      _designationsService_,
+      _analyticsFactory_,
+    ) => {
+      designationsService = _designationsService_;
+      analyticsFactory = _analyticsFactory_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(ANSWER));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+
+      // Mounts the page at the given address, as a fresh page load would.
+      mount = (url) => {
+        $location.url(url);
+        $rootScope.$digest();
+        const ctrl = _$componentController_(module.name, {
+          $scope: $rootScope.$new(),
+        });
+        ctrl.$onInit();
+        $rootScope.$digest();
+        return ctrl;
+      };
+    }));
+
+    // The params of the last productSearch call
+    const sent = () => designationsService.productSearch.mock.lastCall[0];
+
+    it('shows the hits, keeps found, and hands the whole answer to analytics', () => {
+      const ctrl = mount('/search-results.html?q=smith');
+
+      expect(ctrl.results).toEqual(PEOPLE);
+      expect(ctrl.found).toEqual(1032);
+      expect(analyticsFactory.search).toHaveBeenCalledWith(
+        { ...noQuery(undefined), keyword: 'smith' },
+        ANSWER,
+      );
+    });
+
+    it('clears found while a new search loads', () => {
+      const ctrl = mount('/search-results.html?q=smith');
+      designationsService.productSearch.mockReturnValue(new Subject());
+
+      ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
+      ctrl.runSearch();
+
+      expect(ctrl.loading).toBe(true);
+      expect(ctrl.found).toBeNull();
+    });
+
+    it.each([
+      ['the ministries list', noQuery(undefined)],
+      ['the Missionaries intro', noQuery('people')],
+    ])('has no found for %s', (_, params) => {
+      const ctrl = mount('/search-results.html?q=smith');
+
+      ctrl.setParams(params);
+      ctrl.runSearch();
+
+      expect(ctrl.found).toBeNull();
+    });
+
+    it('clears found when it shows an error', () => {
+      const ctrl = mount('/search-results.html?q=smith');
+
+      ctrl.showError('Error loading search results', new Error('boom'));
+
+      expect(ctrl.found).toBeNull();
+    });
+
+    it.each([
+      ['All', '/search-results.html?q=city', '/search-results'],
+      [
+        'Ministries',
+        '/search-results.html?q=city&type=ministries',
+        '/search-results',
+      ],
+      [
+        'a custom page',
+        '/give/find-a-missionary.html?q=city',
+        '/give/find-a-missionary',
+      ],
+      [
+        'a path with no .html',
+        '/search-results?q=city&type=ministries',
+        '/search-results',
+      ],
+    ])('passes pagePath on %s', (_, url, pagePath) => {
+      mount(url);
+
+      expect(sent().pagePath).toEqual(pagePath);
+    });
+
+    it.each([
+      ['Missionaries', '/search-results.html?q=jane&type=people'],
+      ['an old name link', '/search-results.html?fName=John&lName=Smith'],
+      ['Featured', '/search-results.html?q=easter&type=featured'],
+    ])('passes no pagePath on %s', (_, url) => {
+      mount(url);
+
+      expect(sent()).not.toHaveProperty('pagePath');
+    });
+
+    it('keeps pagePath out of the page params and the analytics params', () => {
+      const ctrl = mount('/search-results.html?q=city');
+
+      expect(sent().pagePath).toEqual('/search-results');
+      expect(ctrl.searchParams).not.toHaveProperty('pagePath');
+      expect(analyticsFactory.search.mock.calls[0][0]).not.toHaveProperty(
+        'pagePath',
+      );
     });
   });
 });
