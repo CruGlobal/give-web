@@ -1,0 +1,34 @@
+<ul class="designation-grid">
+  <li
+    class="designation-grid__item"
+    ng-repeat="card in $ctrl.cards track by $ctrl.trackKey(card, $index)"
+  >
+    <designation-card
+      card="card"
+      show-badge="$ctrl.showBadges"
+    ></designation-card>
+  </li>
+  <li
+    class="designation-grid__item"
+    ng-repeat="n in $ctrl.skeletons"
+    aria-hidden="true"
+  >
+    <div class="designation-card designation-card--skeleton">
+      <div class="designation-card__image"></div>
+      <div class="designation-card__body">
+        <span
+          class="designation-card__bone designation-card__bone--name"
+        ></span>
+        <span
+          class="designation-card__bone designation-card__bone--line"
+        ></span>
+        <span
+          class="designation-card__bone designation-card__bone--number"
+        ></span>
+        <span
+          class="designation-card__bone designation-card__bone--buttons"
+        ></span>
+      </div>
+    </div>
+  </li>
+</ul>
