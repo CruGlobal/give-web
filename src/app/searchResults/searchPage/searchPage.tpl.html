@@ -1,54 +1,92 @@
 <div class="give-search">
-  <!-- Search area. Plain on purpose: T12 replaces it with the real header. -->
-  <div class="give-search__search">
+  <!-- Shared header (EP-2321). Its words follow the current tab. -->
+  <div class="give-search__header">
+    <nav
+      class="give-search__breadcrumb"
+      aria-label="{{ 'Breadcrumb' | translate }}"
+    >
+      <a class="give-search__home" href="/" translate>Give Home</a>
+      <span class="give-search__divider" aria-hidden="true">/</span>
+      <span class="give-search__crumb" aria-current="page"
+        >{{ $ctrl.tab.crumb | translate }}</span
+      >
+    </nav>
+
+    <h1 class="give-search__title">{{ $ctrl.tab.title | translate }}</h1>
+
     <form
       class="give-search__form"
       role="search"
       ng-submit="$ctrl.submitSearch()"
     >
-      <label for="give-search-term" class="give-search__label" translate
-        >Search giving opportunities</label
+      <label for="give-search-term" class="sr-only"
+        >{{ $ctrl.tab.hint | translate }}</label
       >
-      <div class="give-search__field">
+      <div class="give-search__bar">
         <input
           id="give-search-term"
           type="search"
           class="give-search__input"
           name="q"
           autocomplete="off"
+          placeholder="{{ $ctrl.tab.hint | translate }}"
           ng-model="$ctrl.term"
         />
-        <button type="submit" class="give-search__submit" translate>
-          Search
+        <button
+          type="submit"
+          class="give-search__submit"
+          aria-label="{{ 'Search' | translate }}"
+        >
+          <svg
+            class="give-search__icon"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.4"
+            stroke-linecap="round"
+            aria-hidden="true"
+            focusable="false"
+          >
+            <circle cx="10.5" cy="10.5" r="6.5" />
+            <path d="M15.5 15.5 21 21" />
+          </svg>
         </button>
       </div>
     </form>
 
-    <div class="give-search__tabs" role="group" aria-label="Search in">
-      <button
-        type="button"
-        class="give-search__tab"
-        ng-repeat="tab in $ctrl.tabs"
-        ng-click="$ctrl.selectTab(tab.type)"
-        aria-pressed="{{ $ctrl.isCurrent(tab) }}"
+    <div class="give-search__filter">
+      <span id="give-search-in" class="give-search__in" translate
+        >Search in:</span
       >
-        {{ tab.label | translate }}
-      </button>
+      <div
+        class="give-search__tabs"
+        role="group"
+        aria-labelledby="give-search-in"
+      >
+        <button
+          type="button"
+          class="give-search__tab"
+          ng-repeat="tab in $ctrl.tabs"
+          ng-click="$ctrl.selectTab(tab.type)"
+          aria-pressed="{{ $ctrl.isCurrent(tab) }}"
+        >
+          {{ tab.label | translate }}
+        </button>
+      </div>
     </div>
   </div>
 
   <!-- Results area. T26 adds scrolling. -->
   <div class="give-search__results">
-    <p
-      ng-if="$ctrl.searchParams.first_name || $ctrl.searchParams.last_name"
-      class="give-search__status"
-    >
-      <span translate>Search Results for</span>
-      <strong
-        >{{ $ctrl.searchParams.first_name }} {{ $ctrl.searchParams.last_name
-        }}</strong
-      >
-    </p>
+    <!-- The count is a sibling of the heading, so the heading reads only the tab. -->
+    <div class="give-search__heading-row" ng-if="$ctrl.showHeading()">
+      <h2 class="give-search__heading">{{ $ctrl.tab.heading | translate }}</h2>
+      <p class="give-search__count" ng-if="$ctrl.showCount()">
+        {{ $ctrl.found | number }}
+        <span ng-if="$ctrl.found === 1" translate>result</span>
+        <span ng-if="$ctrl.found !== 1" translate>results</span>
+      </p>
+    </div>
 
     <!-- Screen readers hear these short lines as they change, never the list. -->
     <div class="give-search__live" aria-live="polite">

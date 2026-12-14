@@ -35,12 +35,40 @@ const noQuery = (type) => ({
 
 describe('searchPage', () => {
   describe('TABS', () => {
-    it('lists the four tabs in the design order with their address type', () => {
+    it('lists the four tabs in the design order with their address type and header words', () => {
       expect(TABS).toEqual([
-        { type: undefined, label: 'All Giving Opportunities' },
-        { type: 'people', label: 'Missionaries' },
-        { type: 'ministries', label: 'Ministries' },
-        { type: 'featured', label: 'Featured' },
+        {
+          type: undefined,
+          label: 'All Giving Opportunities',
+          crumb: 'Search Giving Opportunities',
+          title: 'Search Giving Opportunities',
+          hint: 'Search by missionary, ministry, or designation number',
+          heading: 'All Giving Opportunities',
+        },
+        {
+          type: 'people',
+          label: 'Missionaries',
+          crumb: 'Give to Missionaries',
+          title: 'Give to Missionaries',
+          hint: 'Search missionaries by first or last name',
+          heading: 'Missionaries',
+        },
+        {
+          type: 'ministries',
+          label: 'Ministries',
+          crumb: 'Give to Ministries',
+          title: 'Give to Ministries',
+          hint: 'Search ministries',
+          heading: 'Ministries',
+        },
+        {
+          type: 'featured',
+          label: 'Featured',
+          crumb: 'Featured Giving Opportunities',
+          title: 'Give to Featured Opportunities',
+          hint: 'Search featured giving opportunities',
+          heading: 'Featured Giving Opportunities',
+        },
       ]);
     });
   });
@@ -201,6 +229,17 @@ describe('searchPage', () => {
         $ctrl.setParams(noQuery('people'));
 
         expect($ctrl.term).toEqual('');
+      });
+
+      it('joins first and last name with one space in the box', () => {
+        $ctrl.setParams({
+          first_name: 'John',
+          last_name: 'Smith',
+          type: 'people',
+        });
+        expect($ctrl.term).toEqual('John Smith');
+        $ctrl.setParams({ last_name: 'Smith', type: 'people' });
+        expect($ctrl.term).toEqual('Smith');
       });
     });
 
