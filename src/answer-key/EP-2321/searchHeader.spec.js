@@ -103,7 +103,8 @@ const [ALL, MISSIONARIES, MINISTRIES, FEATURED] = TABS;
 const tabRows = TABS.map((tab) => [tab.name, tab]);
 
 const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
-const COUNT = /\b\d[\d,]* results?\b/;
+const TAB_HEADINGS = TABS.map((tab) => tab.heading);
+const INTRO = 'Your giving has helped us become the largest mission agency';
 
 describe('EP-2321 answer key: shared search header', () => {
   let $compile, $rootScope, $location, designationsService;
@@ -191,10 +192,27 @@ describe('EP-2321 answer key: shared search header', () => {
   const pills = (root) => [...pillGroup(root).querySelectorAll('button')];
   const pill = (root, name) =>
     pills(root).find((button) => norm(button.textContent) === name);
+  // The count: the first element whose own text is just "N result(s)" and
+  // that is shown (not inside .sr-only, .ng-hide or [hidden]).
+  const countNode = (root) =>
+    [...root.querySelectorAll('*')].find(
+      (node) =>
+        /^\d[\d,]* results?$/.test(norm(node.textContent)) &&
+        !node.closest('.sr-only, .ng-hide, [hidden]'),
+    );
   const count = (root) => {
-    const found = text(root).match(COUNT);
-    return found ? found[0] : null;
+    const node = countNode(root);
+    return node ? norm(node.textContent) : null;
   };
+  // Any "N result(s)" text anywhere in the page, even hidden or
+  // screen-reader-only. "No count" means none at all.
+  const anyCountText = (root) => {
+    const found = root.textContent.match(/\d[\d,]*\s*results?\b/);
+    return found ? norm(found[0]) : null;
+  };
+  // Results headings that match any tab's heading.
+  const tabHeadings = (root) =>
+    headings(root).filter((heading) => TAB_HEADINGS.includes(heading));
 
   const click = (node) => {
     angular.element(node).triggerHandler('click');
@@ -215,7 +233,8 @@ describe('EP-2321 answer key: shared search header', () => {
       crumb: current ? norm(current.textContent) : null,
       titles: titles(root),
       hint: box(root).getAttribute('placeholder'),
-      boxValue: box(root).value,
+      // Trimmed: after a search the box may keep the spaces that were typed.
+      boxValue: box(root).value.trim(),
     };
   };
 
@@ -281,6 +300,22 @@ describe('EP-2321 answer key: shared search header', () => {
     );
   });
 
+  describe('AC3 to AC5: one search box', () => {
+    it.each(tabRows)(
+      'on %s with a search, the page has one form and one search box',
+      (_, tab) => {
+        const root = render(tab.search);
+
+        expect(root.querySelectorAll('form')).toHaveLength(1);
+        expect(
+          root.querySelectorAll(
+            'input[type="search"], input[type="text"], input:not([type])',
+          ),
+        ).toHaveLength(1);
+      },
+    );
+  });
+
   describe('AC5: search button', () => {
     it('shows no text and is named Search', () => {
       const button = submitButton(render(ALL.browse));
@@ -320,6 +355,11 @@ describe('EP-2321 answer key: shared search header', () => {
       );
       expect(visible).toBeTruthy();
       expect(pillGroup(root)).toBeTruthy();
+      // "Search in:" comes before the first pill.
+      expect(
+        visible.compareDocumentPosition(pills(root)[0]) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
     });
 
     it.each(tabRows)(
@@ -382,10 +422,29 @@ describe('EP-2321 answer key: shared search header', () => {
     it('on Missionaries with no query, there is no results heading and the intro text stays', () => {
       const root = render(MISSIONARIES.browse);
 
-      expect(headings(root)).not.toContain(MISSIONARIES.heading);
-      expect(text(root)).toContain(
-        'Your giving has helped us become the largest mission agency',
-      );
+      expect(tabHeadings(root)).toEqual([]);
+      expect(text(root)).toContain(INTRO);
+    });
+
+    it('a pill click from a search on All to Missionaries shows no results heading and the intro', () => {
+      const root = render(ALL.search);
+      expect(resultsHeading(root, ALL)).toBeTruthy();
+
+      click(pill(root, 'Missionaries'));
+
+      expect(tabHeadings(root)).toEqual([]);
+      expect(text(root)).toContain(INTRO);
+    });
+
+    it.each([
+      ['fails', () => Observable.throw(new Error('search failed'))],
+      ['finds nothing', () => Observable.of(answer([], 0))],
+    ])('shows the heading when a search %s', (_, result) => {
+      designationsService.productSearch.mockReturnValue(result());
+
+      expect(
+        resultsHeading(render(MINISTRIES.search), MINISTRIES),
+      ).toBeTruthy();
     });
 
     it('shows the heading while a search is loading', () => {
@@ -456,10 +515,14 @@ describe('EP-2321 answer key: shared search header', () => {
 
     it('keeps the count next to the heading, not inside it', () => {
       const root = render(ALL.search);
+      const heading = resultsHeading(root, ALL);
+      const node = countNode(root);
 
-      expect(resultsHeading(root, ALL)).toBeTruthy();
-      expect(norm(resultsHeading(root, ALL).textContent)).toEqual(ALL.heading);
-      expect(count(root)).toEqual('1,032 results');
+      expect(heading).toBeTruthy();
+      expect(norm(heading.textContent)).toEqual(ALL.heading);
+      expect(node).toBeTruthy();
+      expect(norm(node.textContent)).toEqual('1,032 results');
+      expect(node.parentElement).toBe(heading.parentElement);
     });
   });
 
@@ -467,22 +530,22 @@ describe('EP-2321 answer key: shared search header', () => {
     it.each([ALL, MINISTRIES, FEATURED].map((t) => [t.name, t]))(
       'on %s with no search, no count shows',
       (_, tab) => {
-        expect(count(render(tab.browse))).toBeNull();
+        expect(anyCountText(render(tab.browse))).toBeNull();
       },
     );
 
     it('on Missionaries with no query, no count shows', () => {
-      expect(count(render(MISSIONARIES.browse))).toBeNull();
+      expect(anyCountText(render(MISSIONARIES.browse))).toBeNull();
     });
 
     it('on Featured, a search shows no count', () => {
-      expect(count(render(FEATURED.search))).toBeNull();
+      expect(anyCountText(render(FEATURED.search))).toBeNull();
     });
 
     it('while a search is loading, no count shows', () => {
       designationsService.productSearch.mockReturnValue(Observable.never());
 
-      expect(count(render(ALL.search))).toBeNull();
+      expect(anyCountText(render(ALL.search))).toBeNull();
     });
 
     it('after a search fails, no count shows', () => {
@@ -490,7 +553,7 @@ describe('EP-2321 answer key: shared search header', () => {
         Observable.throw(new Error('search failed')),
       );
 
-      expect(count(render(MINISTRIES.search))).toBeNull();
+      expect(anyCountText(render(MINISTRIES.search))).toBeNull();
     });
 
     it('when nothing is found, no count shows', () => {
@@ -500,8 +563,7 @@ describe('EP-2321 answer key: shared search header', () => {
 
       const root = render(ALL.search);
 
-      expect(count(root)).toBeNull();
-      expect(text(root)).not.toContain('0 results');
+      expect(anyCountText(root)).toBeNull();
     });
 
     it('a pill click back to browsing drops the count', () => {
@@ -510,7 +572,24 @@ describe('EP-2321 answer key: shared search header', () => {
 
       click(pill(root, 'Ministries'));
 
-      expect(count(root)).toBeNull();
+      expect(anyCountText(root)).toBeNull();
+    });
+
+    it.each([
+      ['is loading', () => Observable.never()],
+      ['fails', () => Observable.throw(new Error('search failed'))],
+      ['finds nothing', () => Observable.of(answer([], 0))],
+    ])('a later search that %s clears the earlier count', (_, result) => {
+      const root = render(ALL.search);
+      expect(count(root)).toEqual('1,032 results');
+
+      designationsService.productSearch.mockReturnValue(result());
+      searchFor(root, 'jones');
+
+      expect(designationsService.productSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ keyword: 'jones' }),
+      );
+      expect(anyCountText(root)).toBeNull();
     });
   });
 
