@@ -10,6 +10,9 @@
 // AC9 (layout: band, side by side or stacked, button looks, 44px targets,
 // focus rings) can't be measured in jsdom. The checker verifies it in a real
 // browser at 320, 390, 768, 1024 and 1280 wide.
+//
+// "Shown" means not inside [hidden], [aria-hidden="true"], .ng-hide or
+// .sr-only, the same rule as the EP-2321 key.
 import angular from 'angular';
 import 'angular-mocks';
 import { Observable } from 'rxjs/Observable';
@@ -65,6 +68,7 @@ const answer = (hits, found) => ({
 const TWO = answer([SMITH, JONES], 2);
 const NONE = answer([], 0);
 
+// Tabs, browsing and after a search: [label, address].
 const PAGES = [
   ['All, browsing', '/search-results.html'],
   ['All, after a search', '/search-results.html?q=smith'],
@@ -97,104 +101,153 @@ const EMAIL = { text: 'eGift@cru.org', href: 'mailto:eGift@cru.org' };
 const FAQS = { text: 'FAQs', href: '/frequently-asked-questions.html' };
 
 const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+const HIDDEN = '[hidden], [aria-hidden="true"], .ng-hide, .sr-only';
+const shown = (node) => Boolean(node) && !node.closest(HIDDEN);
+
+// Other states the section must survive: [label, address, search answer, or
+// null for the default two hits].
+const STATES = [
+  ['loading', '/search-results.html?q=smith', () => Observable.never()],
+  [
+    'search failed',
+    '/search-results.html?q=smith',
+    () => Observable.throw(new Error('boom')),
+  ],
+  ['nothing found', '/search-results.html?q=zzzz', () => Observable.of(NONE)],
+  ['Missionaries with no search', '/search-results.html?type=people', null],
+];
+const EVERYWHERE = [
+  ...PAGES.map(([label, url]) => [label, url, null]),
+  ...STATES,
+];
+
+// Renders the page at the address, as a fresh page load would. Returns the
+// page's root DOM node.
+const renderWith = ($compile, $rootScope, $location) => (url) => {
+  $location.url(url);
+  $rootScope.$digest();
+  const element = $compile('<search-page></search-page>')($rootScope.$new());
+  $rootScope.$digest();
+  return element[0];
+};
+
+const mockServices = (designationsService, analyticsFactory) => {
+  jest
+    .spyOn(designationsService, 'productSearch')
+    .mockReturnValue(Observable.of(TWO));
+  jest
+    .spyOn(designationsService, 'ministriesList')
+    .mockReturnValue(Observable.of([GREATEST_NEEDS]));
+  ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+    (method) =>
+      jest.spyOn(analyticsFactory, method).mockImplementation(() => {}),
+  );
+};
+
+const headingsNamed = (root, name) =>
+  [...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter(
+    (h) => norm(h.textContent) === name,
+  );
+const heading = (root, name) => headingsNamed(root, name)[0];
+
+// The box a heading belongs to: the biggest ancestor of the heading that
+// does not also hold the other box's heading. Works however the markup is
+// nested.
+const boxOf = (root, name, otherName) => {
+  let box = heading(root, name);
+  if (!box) {
+    throw new Error(`No "${name}" heading on the page`);
+  }
+  while (
+    box.parentElement &&
+    box.parentElement !== root &&
+    !headingsNamed(box.parentElement, otherName).length
+  ) {
+    box = box.parentElement;
+  }
+  return box;
+};
+const trustBox = (root) => boxOf(root, TRUST, HELP);
+const helpBox = (root) => boxOf(root, HELP, TRUST);
+
+const linksIn = (box) => [...box.querySelectorAll('a')];
+const linkIn = (box, text) =>
+  linksIn(box).find((a) => norm(a.textContent) === text);
+const linkFacts = (box, text) => {
+  const a = linkIn(box, text);
+  return a
+    ? {
+        text: norm(a.textContent),
+        href: a.getAttribute('href'),
+        newTab: a.getAttribute('target') === '_blank',
+      }
+    : null;
+};
+const before = (a, b) => {
+  if (!a || !b) {
+    throw new Error('Both nodes must be on the page to compare their order');
+  }
+  return Boolean(
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+};
+
+// One of each heading, shown, as a real h2, outside the results' live and
+// busy regions and outside any list. A failure lists every fact at once.
+const headingFacts = (root, name) => {
+  const all = headingsNamed(root, name);
+  const h = all[0];
+  return {
+    count: all.length,
+    tag: h ? h.tagName : null,
+    role: h ? h.getAttribute('role') : null,
+    shown: shown(h),
+    inResultsOrList: h
+      ? Boolean(h.closest('[aria-live], [aria-busy], ul, ol, li'))
+      : null,
+  };
+};
+const GOOD_HEADING = {
+  count: 1,
+  tag: 'H2',
+  role: null,
+  shown: true,
+  inResultsOrList: false,
+};
 
 describe('EP-2322 answer key: trust section and Need Help', () => {
-  let $compile, $rootScope, $location, designationsService, envService;
+  let $rootScope, designationsService, envService, render;
 
   beforeEach(angular.mock.module(searchPageModule.name));
 
   beforeEach(inject((
-    _$compile_,
+    $compile,
     _$rootScope_,
-    _$location_,
+    $location,
     _designationsService_,
     _envService_,
     analyticsFactory,
   ) => {
-    $compile = _$compile_;
     $rootScope = _$rootScope_;
-    $location = _$location_;
     designationsService = _designationsService_;
     envService = _envService_;
-
-    jest
-      .spyOn(designationsService, 'productSearch')
-      .mockReturnValue(Observable.of(TWO));
-    jest
-      .spyOn(designationsService, 'ministriesList')
-      .mockReturnValue(Observable.of([GREATEST_NEEDS]));
-    ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
-      (method) =>
-        jest.spyOn(analyticsFactory, method).mockImplementation(() => {}),
-    );
+    render = renderWith($compile, $rootScope, $location);
+    mockServices(designationsService, analyticsFactory);
   }));
 
-  // Renders the page at the address, as a fresh page load would. Returns the
-  // page's root DOM node.
-  const render = (url) => {
-    $location.url(url);
-    $rootScope.$digest();
-    const element = $compile('<search-page></search-page>')($rootScope.$new());
-    $rootScope.$digest();
-    return element[0];
-  };
-
-  const headingsAt = (root, level) =>
-    [...root.querySelectorAll(level)].map((h) => norm(h.textContent));
-  const heading = (root, name) =>
-    [...root.querySelectorAll('h1, h2, h3, h4, h5, h6')].find(
-      (h) => norm(h.textContent) === name,
-    );
-
-  // The box a heading belongs to: the biggest ancestor of the heading that
-  // does not also hold the other box's heading. Works however the markup is
-  // nested.
-  const boxOf = (root, name, otherName) => {
-    let box = heading(root, name);
-    if (!box) {
-      throw new Error(`No "${name}" heading on the page`);
+  const renderState = (url, result) => {
+    if (result) {
+      designationsService.productSearch.mockReturnValue(result());
     }
-    while (
-      box.parentElement &&
-      box.parentElement !== root &&
-      ![...box.parentElement.querySelectorAll('h1, h2, h3, h4, h5, h6')].some(
-        (h) => norm(h.textContent) === otherName,
-      )
-    ) {
-      box = box.parentElement;
-    }
-    return box;
-  };
-  const trustBox = (root) => boxOf(root, TRUST, HELP);
-  const helpBox = (root) => boxOf(root, HELP, TRUST);
-
-  const linkIn = (box, text) =>
-    [...box.querySelectorAll('a')].find((a) => norm(a.textContent) === text);
-  const linkFacts = (box, text) => {
-    const a = linkIn(box, text);
-    return a
-      ? {
-          text: norm(a.textContent),
-          href: a.getAttribute('href'),
-          newTab: a.getAttribute('target') === '_blank',
-        }
-      : null;
-  };
-  const before = (a, b) => {
-    if (!a || !b) {
-      throw new Error('Both nodes must be on the page to compare their order');
-    }
-    return Boolean(
-      a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING,
-    );
+    return render(url);
   };
 
   describe('AC1: shown on every tab, browsing and after a search', () => {
-    it.each(PAGES)('%s shows both headings', (_label, url) => {
+    it.each(PAGES)('%s shows each heading once', (_label, url) => {
       const root = render(url);
 
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
+      expect(headingFacts(root, TRUST)).toEqual(GOOD_HEADING);
+      expect(headingFacts(root, HELP)).toEqual(GOOD_HEADING);
     });
 
     it('stays after a pill click moves to another tab', () => {
@@ -205,44 +258,33 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
       angular.element(ministries).triggerHandler('click');
       $rootScope.$digest();
 
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
+      expect(headingFacts(root, TRUST)).toEqual(GOOD_HEADING);
+      expect(headingFacts(root, HELP)).toEqual(GOOD_HEADING);
     });
   });
 
   describe('AC2: shown in every state', () => {
-    it('while results are loading', () => {
-      designationsService.productSearch.mockReturnValue(Observable.never());
-      const root = render('/search-results.html?q=smith');
+    it.each(STATES)('%s shows each heading once', (_label, url, result) => {
+      const root = renderState(url, result);
 
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
+      expect(headingFacts(root, TRUST)).toEqual(GOOD_HEADING);
+      expect(headingFacts(root, HELP)).toEqual(GOOD_HEADING);
     });
 
-    it('when the search fails', () => {
-      designationsService.productSearch.mockReturnValue(
-        Observable.throw(new Error('boom')),
-      );
-      const root = render('/search-results.html?q=smith');
+    it.each(EVERYWHERE)(
+      '%s: every link in both boxes is shown',
+      (_label, url, result) => {
+        const root = renderState(url, result);
+        const hiddenLinks = [
+          ...linksIn(trustBox(root)),
+          ...linksIn(helpBox(root)),
+        ]
+          .filter((a) => !shown(a))
+          .map((a) => norm(a.textContent));
 
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
-    });
-
-    it('when a search finds nothing', () => {
-      designationsService.productSearch.mockReturnValue(Observable.of(NONE));
-      const root = render('/search-results.html?q=zzzz');
-
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
-    });
-
-    it('on Missionaries with no search', () => {
-      const root = render('/search-results.html?type=people');
-
-      expect(heading(root, TRUST)).toBeTruthy();
-      expect(heading(root, HELP)).toBeTruthy();
-    });
+        expect(hiddenLinks).toEqual([]);
+      },
+    );
   });
 
   describe('AC3: trust wording', () => {
@@ -267,12 +309,13 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
       expect(linkFacts(box, REPORT.text)).toEqual({ ...REPORT, newTab: false });
     });
 
-    it('puts "Our policies" before "View annual report"', () => {
+    it('has exactly these two links, "Our policies" first', () => {
       const box = trustBox(render('/search-results.html'));
 
-      expect(before(linkIn(box, POLICIES.text), linkIn(box, REPORT.text))).toBe(
-        true,
-      );
+      expect(linksIn(box).map((a) => norm(a.textContent))).toEqual([
+        POLICIES.text,
+        REPORT.text,
+      ]);
     });
 
     it('uses links, not buttons, with sentence-case text in the page', () => {
@@ -281,6 +324,8 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
         norm(b.textContent).toLowerCase(),
       );
 
+      expect(linkIn(trustBox(root), POLICIES.text)).toBeTruthy();
+      expect(linkIn(trustBox(root), REPORT.text)).toBeTruthy();
       expect(buttonTexts).not.toContain('our policies');
       expect(buttonTexts).not.toContain('view annual report');
       expect(norm(root.textContent)).not.toContain('OUR POLICIES');
@@ -288,8 +333,41 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
     });
   });
 
+  describe('AC4, AC6, AC7: plain links a keyboard and screen reader can use', () => {
+    it('every link in both boxes is a plain same-tab link, in the normal tab order, named by its text', () => {
+      const root = render('/search-results.html');
+
+      [...linksIn(trustBox(root)), ...linksIn(helpBox(root))].forEach((a) => {
+        const text = norm(a.textContent);
+        expect({
+          text,
+          hasHref: a.hasAttribute('href'),
+          role: a.getAttribute('role'),
+          tabindex: a.getAttribute('tabindex'),
+          target: a.getAttribute('target') || '_self',
+          name: a.hasAttribute('aria-label')
+            ? norm(a.getAttribute('aria-label'))
+            : text,
+        }).toEqual({
+          text,
+          hasHref: true,
+          role: null,
+          tabindex: null,
+          target: '_self',
+          name: text,
+        });
+      });
+    });
+  });
+
   describe('AC5: logo', () => {
-    it('shows the Cru logo as a decorative image', () => {
+    it('shows the Cru logo, with the image domain in front, as a decorative image outside any link', () => {
+      const realRead = envService.read.bind(envService);
+      jest
+        .spyOn(envService, 'read')
+        .mockImplementation((key) =>
+          key === 'imgDomain' ? '//give-static.cru.org' : realRead(key),
+        );
       const box = trustBox(render('/search-results.html'));
       const logos = [...box.querySelectorAll('img')].filter((img) =>
         /\/assets\/img\/cru-logo\.png$/.test(img.getAttribute('src') || ''),
@@ -297,9 +375,10 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
 
       expect(logos).toHaveLength(1);
       expect(logos[0].getAttribute('src')).toBe(
-        `${envService.read('imgDomain') || ''}/assets/img/cru-logo.png`,
+        '//give-static.cru.org/assets/img/cru-logo.png',
       );
       expect(logos[0].getAttribute('alt')).toBe('');
+      expect(logos[0].closest('a')).toBeNull();
     });
   });
 
@@ -320,11 +399,14 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
       expect(linkFacts(box, FAQS.text)).toEqual({ ...FAQS, newTab: false });
     });
 
-    it('keeps the Need Help links out of the trust section and the other way round', () => {
-      const root = render('/search-results.html');
+    it('has exactly these three links, in reading order', () => {
+      const box = helpBox(render('/search-results.html'));
 
-      expect(linkIn(trustBox(root), FAQS.text)).toBeUndefined();
-      expect(linkIn(helpBox(root), POLICIES.text)).toBeUndefined();
+      expect(linksIn(box).map((a) => norm(a.textContent))).toEqual([
+        PHONE.text,
+        EMAIL.text,
+        FAQS.text,
+      ]);
     });
   });
 
@@ -362,40 +444,71 @@ describe('EP-2322 answer key: trust section and Need Help', () => {
   });
 
   describe('AC8: headings', () => {
-    it.each(PAGES)(
+    it.each(EVERYWHERE)(
       '%s: both are h2 and the page keeps one h1',
-      (_label, url) => {
-        const root = render(url);
+      (_label, url, result) => {
+        const root = renderState(url, result);
 
-        expect(headingsAt(root, 'h2')).toEqual(
-          expect.arrayContaining([TRUST, HELP]),
-        );
+        expect(headingFacts(root, TRUST).tag).toBe('H2');
+        expect(headingFacts(root, HELP).tag).toBe('H2');
         expect(root.querySelectorAll('h1')).toHaveLength(1);
       },
     );
   });
+});
 
-  describe('AC10: translatable', () => {
-    const STRINGS = [
-      TRUST,
-      TRUST_LINE,
-      POLICIES.text,
-      REPORT.text,
-      SMALL_PRINT,
-      HELP,
-    ];
+describe('EP-2322 answer key, AC10: every visible string goes through translate', () => {
+  // A missing-translation handler records each string angular-translate (the
+  // translate filter and directive this app uses) is asked for, and returns it
+  // unchanged. No need to know how the builder splits or wraps the text. The
+  // phone number and the email address are data, not copy.
+  const seen = [];
+  let render;
 
-    it('runs each short string through translate', inject((gettextCatalog) => {
-      const fake = {};
-      STRINGS.forEach((s) => {
-        fake[s] = `XX ${s}`;
+  beforeEach(
+    angular.mock.module(
+      searchPageModule.name,
+      ($provide, $translateProvider) => {
+        $provide.factory('recordStrings', () => (id) => {
+          seen.push(id);
+          return id;
+        });
+        $translateProvider.useMissingTranslationHandler('recordStrings');
+      },
+    ),
+  );
+
+  beforeEach(inject((
+    $compile,
+    $rootScope,
+    $location,
+    designationsService,
+    analyticsFactory,
+  ) => {
+    render = renderWith($compile, $rootScope, $location);
+    mockServices(designationsService, analyticsFactory);
+  }));
+
+  afterEach(() => {
+    seen.length = 0;
+  });
+
+  it('leaves no words in either box that did not go through translate', () => {
+    const root = render('/search-results.html');
+    // Longest first, tags dropped, spaces collapsed: wrapped or split text
+    // still matches.
+    const ids = seen
+      .map((id) => norm(String(id).replace(/<[^>]*>/g, '')))
+      .filter(Boolean)
+      .sort((a, b) => b.length - a.length);
+    const leftOver = [trustBox(root), helpBox(root)].map((box) => {
+      let rest = norm(box.textContent);
+      ids.forEach((id) => {
+        rest = rest.split(id).join(' ');
       });
-      gettextCatalog.setStrings('xx', fake);
-      gettextCatalog.setCurrentLanguage('xx');
+      return norm(rest.split(PHONE.text).join(' ').split(EMAIL.text).join(' '));
+    });
 
-      const text = norm(render('/search-results.html').textContent);
-
-      STRINGS.forEach((s) => expect(text).toContain(`XX ${s}`));
-    }));
+    leftOver.forEach((rest) => expect(rest).not.toMatch(/[A-Za-z]/));
   });
 });
