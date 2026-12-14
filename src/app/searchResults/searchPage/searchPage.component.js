@@ -5,6 +5,7 @@ import commonModule from 'common/common.module';
 import designationsService from 'common/services/api/designations.service';
 import analyticsFactory from 'app/analytics/analytics.factory';
 import designationGrid from '../designationGrid/designationGrid.component';
+import searchTrust from '../searchTrust/searchTrust.component';
 
 import template from './searchPage.tpl.html';
 
@@ -285,6 +286,7 @@ export default angular
     designationsService.name,
     analyticsFactory.name,
     designationGrid.name,
+    searchTrust.name,
   ])
   .component(componentName, {
     controller: SearchPageController,
