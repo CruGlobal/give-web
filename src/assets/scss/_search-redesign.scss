@@ -16,11 +16,16 @@
   // its content stays in the column. The shadow paints the band past the
   // column's sides without widening the page, so nothing scrolls sideways.
   .give-search__header {
-    padding: 16px 0 40px;
+    padding: 16px 0 32px;
     margin-bottom: 40px;
     background: $search-band;
     box-shadow: 0 0 0 100vmax $search-band;
     clip-path: inset(0 -100vmax);
+
+    @media (min-width: 768px) {
+      padding-bottom: 56px;
+      margin-bottom: 64px;
+    }
   }
 
   .give-search__breadcrumb {
@@ -78,7 +83,10 @@
     height: 44px;
     box-sizing: border-box;
     padding: 0 48px 0 20px;
-    border: 1px solid $colorCru-border;
+
+    // The label is screen-reader-only, so this edge shows the field. At least
+    // 3:1 on the band and on white (WCAG 1.4.11).
+    border: 1px solid $colorCru-gray;
     border-radius: 22px;
     appearance: none;
     background: $colorCru-white;
@@ -122,7 +130,7 @@
     flex-wrap: wrap;
     align-items: center;
     justify-content: center;
-    margin-top: 16px;
+    margin-top: 24px;
     gap: 8px;
   }
 
@@ -154,8 +162,10 @@
       border-color: $colorCru-gold;
     }
 
+    // A dark edge as well as the yellow, so the state shows by more than
+    // color. Same 1px border as the other pills, so nothing shifts.
     &[aria-pressed='true'] {
-      border-color: $search-pill;
+      border-color: $colorGrayscale-text;
       background: $search-pill;
     }
   }
