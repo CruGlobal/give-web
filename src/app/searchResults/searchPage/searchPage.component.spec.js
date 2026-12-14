@@ -241,6 +241,39 @@ describe('searchPage', () => {
         $ctrl.setParams({ last_name: 'Smith', type: 'people' });
         expect($ctrl.term).toEqual('Smith');
       });
+
+      it('fills the box with a first name alone', () => {
+        $ctrl.setParams({ ...noQuery('people'), first_name: 'John' });
+
+        expect($ctrl.term).toEqual('John');
+      });
+
+      it('fills the box with the keyword, not the names, when it has both', () => {
+        $ctrl.setParams({
+          keyword: 'jane',
+          first_name: 'John',
+          last_name: 'Smith',
+          type: 'people',
+        });
+
+        expect($ctrl.term).toEqual('jane');
+      });
+
+      it.each(TABS.map((tab) => [tab.label, tab]))(
+        'points the header at the %s tab',
+        (_, tab) => {
+          $ctrl.setParams(noQuery(tab.type));
+
+          expect($ctrl.tab).toBe(tab);
+        },
+      );
+
+      it('falls back to the All header for a type it does not know', () => {
+        $ctrl.setParams(noQuery('featured'));
+        $ctrl.setParams(noQuery('bogus'));
+
+        expect($ctrl.tab).toBe(TABS[0]);
+      });
     });
 
     describe('isCurrent', () => {
@@ -266,6 +299,95 @@ describe('searchPage', () => {
       it('is false with no keyword or name', () => {
         $ctrl.setParams(noQuery('people'));
         expect($ctrl.hasQuery()).toBe(false);
+      });
+    });
+
+    describe('showHeading', () => {
+      it.each([
+        ['All', undefined],
+        ['Ministries', 'ministries'],
+        ['Featured', 'featured'],
+      ])('is true on %s with no query', (_, type) => {
+        $ctrl.setParams(noQuery(type));
+        expect($ctrl.showHeading()).toBe(true);
+      });
+
+      it('is false on Missionaries with no query', () => {
+        $ctrl.setParams(noQuery('people'));
+        expect($ctrl.showHeading()).toBe(false);
+      });
+
+      it.each([
+        ['keyword', { keyword: 'smith' }],
+        ['first name', { first_name: 'John' }],
+        ['last name', { last_name: 'Smith' }],
+      ])('is true on Missionaries with a %s', (_, params) => {
+        $ctrl.setParams({ ...noQuery('people'), ...params });
+        expect($ctrl.showHeading()).toBe(true);
+      });
+    });
+
+    describe('showCount', () => {
+      // The state once a request has answered: not loading, no error.
+      const answered = (params, found) => {
+        $ctrl.setParams({ ...noQuery(undefined), ...params });
+        $ctrl.loading = false;
+        $ctrl.searchError = false;
+        $ctrl.found = found;
+      };
+
+      it.each([
+        ['All', { keyword: 'smith' }],
+        ['Missionaries', { keyword: 'smith', type: 'people' }],
+        ['Ministries', { keyword: 'city', type: 'ministries' }],
+        ['a name link', { first_name: 'John', type: 'people' }],
+      ])('is true after a search on %s that found many', (_, params) => {
+        answered(params, 1032);
+        expect($ctrl.showCount()).toBe(true);
+      });
+
+      it('is true when a search found exactly one', () => {
+        answered({ keyword: 'smith' }, 1);
+        expect($ctrl.showCount()).toBe(true);
+      });
+
+      it.each([
+        ['All', undefined],
+        ['Missionaries', 'people'],
+        ['Ministries', 'ministries'],
+        ['Featured', 'featured'],
+      ])(
+        'is false on %s with no query, even with a found left over',
+        (_, type) => {
+          answered({ type }, 1032);
+          expect($ctrl.showCount()).toBe(false);
+        },
+      );
+
+      it('is false on Featured, even after a search that found many', () => {
+        answered({ keyword: 'easter', type: 'featured' }, 1032);
+        expect($ctrl.showCount()).toBe(false);
+      });
+
+      it('is false while a search is loading', () => {
+        answered({ keyword: 'smith' }, 1032);
+        $ctrl.loading = true;
+        expect($ctrl.showCount()).toBe(false);
+      });
+
+      it('is false after a search fails', () => {
+        answered({ keyword: 'smith' }, 1032);
+        $ctrl.searchError = true;
+        expect($ctrl.showCount()).toBe(false);
+      });
+
+      it.each([
+        ['0', 0],
+        ['null', null],
+        ['not set', undefined],
+      ])('is false when found is %s', (_, found) => {
+        answered({ keyword: 'smith' }, found);
+        expect($ctrl.showCount()).toBe(false);
       });
     });
 
