@@ -1044,11 +1044,11 @@ describe('searchPage', () => {
         const help = headingsNamed('Need Help?');
         expect([trust.length, help.length]).toEqual([1, 1]);
         expect(isBefore(trust[0], help[0])).toBe(true);
+        const busy = element[0].querySelector('[aria-busy]');
+        expect(busy).not.toBeNull();
         [trust[0], help[0]].forEach((h) => {
           expect(h.closest('[aria-live], [aria-busy]')).toBeNull();
-          expect(isBefore(element[0].querySelector('[aria-busy]'), h)).toBe(
-            true,
-          );
+          expect(isBefore(busy, h)).toBe(true);
         });
       },
     );
