@@ -1,81 +1,215 @@
 // Give search redesign (EP-2320). Every rule here is nested under
 // .give-search so nothing leaks onto other pages that load this stylesheet.
-// This is the plain T10 frame: T12 (header), T13 (cards and grid) and
-// T20 (trust section) build the real look on top of it.
+// T12 (header), T13 (cards and grid) and T20 (trust section) build the real
+// look on top of T10's frame.
 
 .give-search {
+  // Sampled from the Nov 13 design screens (EP-2321). Confirm against Figma.
+  $search-band: #faf9f7;
+  $search-pill: #f8cd7f;
+
   max-width: 1240px;
-  padding: $gutter 16px;
+  padding: 0 16px $gutter;
   margin: 0 auto;
 
-  .give-search__search {
-    padding: 20px;
-    border-radius: $border-radius;
-    margin-bottom: $gutter;
-    background: $colorGrayscale-pebble;
+  // Shared header (EP-2321). The warm band runs the full window width while
+  // its content stays in the column. The shadow paints the band past the
+  // column's sides without widening the page, so nothing scrolls sideways.
+  .give-search__header {
+    padding: 16px 0 32px;
+    margin-bottom: 40px;
+    background: $search-band;
+    box-shadow: 0 0 0 100vmax $search-band;
+    clip-path: inset(0 -100vmax);
+
+    @media (min-width: 768px) {
+      padding-bottom: 56px;
+      margin-bottom: 64px;
+    }
   }
 
-  .give-search__label {
-    display: block;
-    margin-bottom: 6px;
-    font-weight: 600;
-  }
-
-  .give-search__field {
+  .give-search__breadcrumb {
     display: flex;
     flex-wrap: wrap;
-    gap: 8px;
+    align-items: baseline;
+    color: $colorGrayscale-text;
+    font-size: 13px;
+    gap: 2px 10px;
+  }
+
+  .give-search__home {
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  .give-search__crumb {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .give-search__title {
+    margin: 16px 0 20px;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    text-align: center;
+
+    @media (min-width: 768px) {
+      margin-top: 8px;
+      font-size: 32px;
+    }
+  }
+
+  // The rounded bar is the box itself, so its focus ring follows the round
+  // ends. The magnifier button sits inside its right end.
+  .give-search__bar {
+    position: relative;
+    max-width: 500px;
+    margin: 0 auto;
   }
 
   .give-search__input {
-    min-width: 0;
+    width: 100%;
     height: 44px;
-    flex: 1 1 240px;
-    padding: 0 12px;
-    border: 1px solid $colorGrayscale-rock;
-    border-radius: $border-radius;
+    box-sizing: border-box;
+    padding: 0 48px 0 20px;
+
+    // The label is screen-reader-only, so this edge shows the field. At least
+    // 3:1 on the band and on white (WCAG 1.4.11).
+    border: 1px solid $colorCru-gray;
+    border-radius: 22px;
+    appearance: none;
+    background: $colorCru-white;
+    color: $colorGrayscale-black;
     font-size: 16px;
+
+    &::placeholder {
+      color: $colorGrayscale-text;
+      opacity: 1;
+    }
+
+    @media (min-width: 768px) {
+      font-size: 14px;
+    }
   }
 
   .give-search__submit {
+    position: absolute;
+    top: 0;
+    right: 0;
+    display: flex;
+    width: 44px;
     height: 44px;
-    padding: 0 24px;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
     border: 0;
-    border-radius: $border-radius;
-    background: $colorCru-gold;
+    border-radius: 50%;
+    background: transparent;
     color: $colorGrayscale-black;
+  }
+
+  // The site sizes every svg at 1.25em; this one is fixed.
+  .give-search__icon {
+    width: 18px;
+    height: 18px;
+  }
+
+  .give-search__filter {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    margin-top: 24px;
+    gap: 8px;
+  }
+
+  .give-search__in {
+    margin-right: 4px;
+    color: $colorGrayscale-black;
+    font-size: 14px;
     font-weight: 600;
   }
 
   .give-search__tabs {
     display: flex;
     flex-wrap: wrap;
-    margin-top: 16px;
+    justify-content: center;
     gap: 8px;
   }
 
   .give-search__tab {
     min-height: 44px;
     padding: 0 16px;
-    border: 1px solid $colorGrayscale-rock;
+    border: 1px solid $colorCru-border;
     border-radius: 22px;
     background: $colorCru-white;
-    color: $colorGrayscale-text;
+    color: $colorGrayscale-black;
+    font-size: 14px;
+    font-weight: 600;
 
-    &[aria-pressed='true'] {
+    &:hover {
       border-color: $colorCru-gold;
-      background: $colorCru-gold;
-      color: $colorGrayscale-black;
-      font-weight: 600;
+    }
+
+    // A dark edge as well as the yellow, so the state shows by more than
+    // color. Same 1px border as the other pills, so nothing shifts.
+    &[aria-pressed='true'] {
+      border-color: $colorGrayscale-text;
+      background: $search-pill;
     }
   }
 
-  .give-search__tab,
-  .give-search__submit {
+  .give-search__home,
+  .give-search__input,
+  .give-search__submit,
+  .give-search__tab {
     &:focus-visible {
       outline: 2px solid $colorGrayscale-black;
       outline-offset: 2px;
     }
+  }
+
+  // Results heading on the left, the count on the right. On narrow screens
+  // the count wraps under the heading instead of overlapping it.
+  .give-search__heading-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 24px;
+    gap: 4px 16px;
+  }
+
+  .give-search__heading {
+    min-width: 0;
+    margin: 0;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+
+    @media (min-width: 768px) {
+      font-size: 28px;
+    }
+  }
+
+  .give-search__count {
+    margin: 0;
+    color: $colorGrayscale-black;
+    font-size: 14px;
   }
 
   .give-search__status {

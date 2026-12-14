@@ -11,12 +11,42 @@ import template from './searchPage.tpl.html';
 const componentName = 'searchPage';
 
 // In the design's order. `type` is the value kept in the page address;
-// All Giving Opportunities has none.
+// All Giving Opportunities has none. `label` is the pill, and the rest are
+// the header words for the tab: breadcrumb, title (h1), search box hint and
+// results heading (h2).
 export const TABS = [
-  { type: undefined, label: 'All Giving Opportunities' },
-  { type: 'people', label: 'Missionaries' },
-  { type: 'ministries', label: 'Ministries' },
-  { type: 'featured', label: 'Featured' },
+  {
+    type: undefined,
+    label: 'All Giving Opportunities',
+    crumb: 'Search Giving Opportunities',
+    title: 'Search Giving Opportunities',
+    hint: 'Search by missionary, ministry, or designation number',
+    heading: 'All Giving Opportunities',
+  },
+  {
+    type: 'people',
+    label: 'Missionaries',
+    crumb: 'Give to Missionaries',
+    title: 'Give to Missionaries',
+    hint: 'Search missionaries by first or last name',
+    heading: 'Missionaries',
+  },
+  {
+    type: 'ministries',
+    label: 'Ministries',
+    crumb: 'Give to Ministries',
+    title: 'Give to Ministries',
+    hint: 'Search ministries',
+    heading: 'Ministries',
+  },
+  {
+    type: 'featured',
+    label: 'Featured',
+    crumb: 'Featured Giving Opportunities',
+    title: 'Give to Featured Opportunities',
+    hint: 'Search featured giving opportunities',
+    heading: 'Featured Giving Opportunities',
+  },
 ];
 const TYPES = ['people', 'ministries', 'featured'];
 
@@ -93,7 +123,12 @@ class SearchPageController {
 
   setParams(params) {
     this.searchParams = params;
-    this.term = params.keyword || '';
+    // The header follows the tab.
+    this.tab = TABS.find((tab) => tab.type === params.type) || TABS[0];
+    // The box shows the term, or else the names from an old name link.
+    this.term =
+      params.keyword ||
+      [params.first_name, params.last_name].filter(Boolean).join(' ');
   }
 
   isCurrent(tab) {
@@ -103,6 +138,21 @@ class SearchPageController {
   hasQuery() {
     const { keyword, first_name, last_name } = this.searchParams;
     return Boolean(keyword || first_name || last_name);
+  }
+
+  // The results heading shows on every tab except Missionaries with no
+  // query, where the intro text sits instead.
+  showHeading() {
+    return this.searchParams.type !== 'people' || this.hasQuery();
+  }
+
+  // "N results" shows only once a search has answered with hits. Never while
+  // browsing, loading or after an error, and never on Featured.
+  showCount() {
+    if (!this.hasQuery() || this.searchParams.type === 'featured') {
+      return false;
+    }
+    return !this.loading && !this.searchError && this.found >= 1;
   }
 
   // Search box submit: search the typed term on the current tab.
