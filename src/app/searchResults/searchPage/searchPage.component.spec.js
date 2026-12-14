@@ -783,6 +783,186 @@ describe('searchPage', () => {
     });
   });
 
+  describe('shared header', () => {
+    const INTRO = 'Your giving has helped us become the largest mission agency';
+    // Any "N result(s)" text in the page, hidden or not.
+    const COUNT_TEXT = /\d[\d,]*\s*results?\b/;
+    let $compile, $rootScope, $location, designationsService, element;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$compile_,
+      _$rootScope_,
+      _$location_,
+      _designationsService_,
+      analyticsFactory,
+    ) => {
+      $compile = _$compile_;
+      $rootScope = _$rootScope_;
+      $location = _$location_;
+      designationsService = _designationsService_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+    }));
+
+    const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const render = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+      element = $compile('<search-page></search-page>')($rootScope.$new());
+      $rootScope.$digest();
+    };
+    const all = (selector) => Array.from(element[0].querySelectorAll(selector));
+    const one = (selector) => element[0].querySelector(selector);
+    // The count: the element whose own text is just "N result(s)".
+    const countNode = () =>
+      all('*').find((el) => /^\d[\d,]* results?$/.test(norm(el.textContent)));
+    const searchAnswer = (found) => ({
+      hits: PEOPLE,
+      found,
+      start: 0,
+      next: null,
+    });
+
+    it.each([
+      [
+        '/search-results.html',
+        'Search Giving Opportunities',
+        'Search Giving Opportunities',
+        'Search by missionary, ministry, or designation number',
+      ],
+      [
+        '/search-results.html?type=people',
+        'Give to Missionaries',
+        'Give to Missionaries',
+        'Search missionaries by first or last name',
+      ],
+      [
+        '/search-results.html?type=ministries',
+        'Give to Ministries',
+        'Give to Ministries',
+        'Search ministries',
+      ],
+      [
+        '/search-results.html?type=featured',
+        'Featured Giving Opportunities',
+        'Give to Featured Opportunities',
+        'Search featured giving opportunities',
+      ],
+    ])(
+      'at %s shows the tab breadcrumb, one h1, the hint and its label',
+      (url, crumb, title, hint) => {
+        render(url);
+
+        const navs = all('nav').filter(
+          (nav) => nav.getAttribute('aria-label') === 'Breadcrumb',
+        );
+        expect(navs).toHaveLength(1);
+        const home = navs[0].querySelector('a');
+        expect(norm(home && home.textContent)).toEqual('Give Home');
+        expect(home.getAttribute('href')).toEqual('/');
+        const current = navs[0].querySelector('[aria-current="page"]');
+        expect(norm(current && current.textContent)).toEqual(crumb);
+
+        expect(all('h1').map((h) => norm(h.textContent))).toEqual([title]);
+
+        const input = one('form input');
+        expect(input.getAttribute('placeholder')).toEqual(hint);
+        expect(input.id).toBeTruthy();
+        const label = one(`label[for="${input.id}"]`);
+        expect(norm(label && label.textContent)).toEqual(hint);
+        expect(label.classList.contains('sr-only')).toBe(true);
+      },
+    );
+
+    it('has a Search button that shows no text', () => {
+      render('/search-results.html');
+
+      const button = one('form button[type="submit"]');
+      expect(button.getAttribute('aria-label')).toEqual('Search');
+      expect(norm(button.textContent)).toEqual('');
+    });
+
+    it('names the pill group with the visible "Search in:" text', () => {
+      render('/search-results.html');
+
+      const group = one('[role="group"]');
+      const ids = (group.getAttribute('aria-labelledby') || '')
+        .split(/\s+/)
+        .filter(Boolean);
+      const labels = ids.map((id) => one(`[id="${id}"]`)).filter(Boolean);
+      expect(labels.map((el) => norm(el.textContent)).join(' ')).toEqual(
+        'Search in:',
+      );
+      expect(labels.some((el) => el.closest('.sr-only'))).toBe(false);
+      expect(group.querySelectorAll('button')).toHaveLength(4);
+    });
+
+    it.each([
+      [1, '1 result'],
+      [1032, '1,032 results'],
+    ])('shows found %s as "%s" beside the h2, not inside it', (found, text) => {
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(searchAnswer(found)),
+      );
+      render('/search-results.html?q=smith');
+
+      const count = countNode();
+      const heading = one('h2');
+      expect(norm(count && count.textContent)).toEqual(text);
+      expect(norm(heading.textContent)).toEqual('All Giving Opportunities');
+      expect(count.parentElement).toBe(heading.parentElement);
+    });
+
+    it('leaves the count out of the page on Featured after a search', () => {
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(searchAnswer(1032)),
+      );
+      render('/search-results.html?type=featured&q=easter');
+
+      expect(designationsService.productSearch).toHaveBeenCalled();
+      expect(one('h2')).not.toBeNull();
+      expect(element[0].textContent).not.toMatch(COUNT_TEXT);
+    });
+
+    it('drops an earlier count from the page while a new search is loading', () => {
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(searchAnswer(1032)),
+      );
+      render('/search-results.html?q=smith');
+      expect(norm(countNode() && countNode().textContent)).toEqual(
+        '1,032 results',
+      );
+
+      // A request that never answers, like Observable.never().
+      designationsService.productSearch.mockReturnValue(new Subject());
+      $location.url('/search-results.html?q=jones');
+      $rootScope.$digest();
+
+      expect(designationsService.productSearch).toHaveBeenLastCalledWith(
+        expect.objectContaining({ keyword: 'jones' }),
+      );
+      expect(one('h2')).not.toBeNull();
+      expect(element[0].textContent).not.toMatch(COUNT_TEXT);
+    });
+
+    it('shows no h2 and keeps the intro on Missionaries with no query', () => {
+      render('/search-results.html?type=people');
+
+      expect(all('h2')).toHaveLength(0);
+      expect(norm(element[0].textContent)).toContain(INTRO);
+    });
+  });
+
   describe('page path', () => {
     let mount, $location, $rootScope, designationsService;
 
