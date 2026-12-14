@@ -1,7 +1,7 @@
 // Give search redesign (EP-2320). Every rule here is nested under
 // .give-search so nothing leaks onto other pages that load this stylesheet.
-// T12 (header), T13 (cards and grid) and T20 (trust section) build the real
-// look on top of T10's frame.
+// T12 (header), T13 (cards and grid) and T20 (trust section and Need Help)
+// build the real look on top of T10's frame.
 
 .give-search {
   // Sampled from the Nov 13 design screens (EP-2321). Confirm against Figma.
@@ -9,7 +9,10 @@
   $search-pill: #f8cd7f;
 
   max-width: 1240px;
-  padding: 0 16px $gutter;
+
+  // No bottom padding: the trust band ends the page, so nothing white sits
+  // under it.
+  padding: 0 16px;
   margin: 0 auto;
 
   // Shared header (EP-2321). The warm band runs the full window width while
@@ -525,6 +528,186 @@
       margin: 0 6px;
       color: $colorGrayscale-rock;
       content: '|';
+    }
+  }
+
+  // Give with confidence and Need Help (EP-2322). A warm band runs the full
+  // window width, with the header band's trick, behind two white boxes.
+  // Stacked under 1024px; side by side from there, trust about twice as wide.
+  .give-search__bottom {
+    padding: 40px 0;
+    margin-top: 40px;
+    background: $search-band;
+    box-shadow: 0 0 0 100vmax $search-band;
+    clip-path: inset(0 -100vmax);
+
+    @media (min-width: 768px) {
+      padding: 64px 0;
+      margin-top: 64px;
+    }
+  }
+
+  search-trust {
+    display: block;
+  }
+
+  .give-search__trust-row {
+    display: grid;
+    gap: 32px;
+    grid-template-columns: minmax(0, 1fr);
+
+    @media (min-width: 1024px) {
+      align-items: stretch;
+      grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    }
+  }
+
+  .give-search__trust,
+  .give-search__help {
+    min-width: 0;
+    padding: 24px;
+    background: $colorCru-white;
+    color: $colorGrayscale-black;
+    font-size: 16px;
+    line-height: 1.4;
+
+    @media (min-width: 768px) {
+      padding: 40px;
+    }
+  }
+
+  // The logo sits above the heading on phones and to its left from 768px.
+  // Sized to the design's logo next to its heading. The text column is wide
+  // enough at 1280px to keep the trust line on one line, as the design does.
+  .give-search__trust {
+    @media (min-width: 768px) {
+      display: grid;
+      align-items: start;
+      gap: 0 40px;
+      grid-template-columns: auto minmax(0, 1fr);
+    }
+  }
+
+  .give-search__trust-logo {
+    display: block;
+    width: 64px;
+    height: auto;
+    margin-bottom: 32px;
+
+    // Lines the logo up just under the top of the heading's capitals.
+    @media (min-width: 768px) {
+      margin: 12px 0 0;
+    }
+  }
+
+  .give-search__trust-body {
+    min-width: 0;
+  }
+
+  .give-search__box-title {
+    margin: 0 0 16px;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 28px;
+    font-weight: 700;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+
+    @media (min-width: 768px) {
+      font-size: 34px;
+    }
+  }
+
+  .give-search__trust-line {
+    margin: 0;
+  }
+
+  // Side by side when they fit, stacked when they don't.
+  .give-search__trust-links {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 20px 0 24px;
+    gap: 14px;
+  }
+
+  // Links that look like the design's buttons. The label can wrap inside
+  // the button at 200% zoom or with longer translated text.
+  .give-search__trust-link {
+    display: inline-flex;
+    min-height: 44px;
+    box-sizing: border-box;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 26px;
+    border: 2px solid $colorGrayscale-black;
+    background: $colorCru-white;
+    color: $colorGrayscale-black;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+    text-align: center;
+    text-decoration: none;
+    text-transform: uppercase;
+
+    &:hover,
+    &:focus {
+      color: $colorGrayscale-black;
+      text-decoration: none;
+    }
+
+    &:hover {
+      background: lighten($colorCru-gold, 40%);
+    }
+  }
+
+  .give-search__trust-link--primary {
+    border-color: $colorCru-gold;
+    background: $colorCru-gold;
+
+    &:hover {
+      border-color: darken($colorCru-gold, 6%);
+      background: darken($colorCru-gold, 6%);
+    }
+  }
+
+  .give-search__trust-note {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+
+  .give-search__help {
+    p {
+      margin: 0 0 12px;
+    }
+
+    p:last-child {
+      margin-bottom: 0;
+    }
+
+    a {
+      color: $colorGrayscale-black;
+      font-weight: 600;
+      text-decoration: underline;
+
+      &:hover,
+      &:focus {
+        color: $colorGrayscale-black;
+      }
+
+      &:hover {
+        text-decoration-thickness: 2px;
+      }
+    }
+  }
+
+  .give-search__trust-link,
+  .give-search__help a {
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
     }
   }
 }
