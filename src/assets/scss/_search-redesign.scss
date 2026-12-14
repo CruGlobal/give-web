@@ -604,17 +604,19 @@
     min-width: 0;
   }
 
+  // No bigger than the page title (24px, 32px from 768px), so the h2s don't
+  // look more important than the h1.
   .give-search__box-title {
     margin: 0 0 16px;
     color: $colorGrayscale-black;
     font-family: Sora, sans-serif;
-    font-size: 28px;
+    font-size: 24px;
     font-weight: 700;
     line-height: 1.2;
     overflow-wrap: anywhere;
 
     @media (min-width: 768px) {
-      font-size: 34px;
+      font-size: 30px;
     }
   }
 
