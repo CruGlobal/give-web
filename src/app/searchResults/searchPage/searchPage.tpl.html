@@ -76,7 +76,7 @@
     </div>
   </div>
 
-  <!-- Results area. T26 adds scrolling. -->
+  <!-- Results area. -->
   <div class="give-search__results">
     <!-- The count is a sibling of the heading, so the heading reads only the tab. -->
     <div class="give-search__heading-row" ng-if="$ctrl.showHeading()">
@@ -138,7 +138,17 @@
         ng-if="$ctrl.results.length"
         cards="$ctrl.results"
         show-badges="!$ctrl.searchParams.type"
+        skeleton-count="$ctrl.moreSkeletons"
       ></designation-grid>
+
+      <!-- Pages every list 48 at a time (EP-2327). -->
+      <load-more
+        ng-if="$ctrl.listMode"
+        load-page="$ctrl.loadPage(cursor, size)"
+        reset-key="$ctrl.resetKey"
+        page-size="48"
+        on-change="$ctrl.onList(cards, found, done, loading, failed)"
+      ></load-more>
     </div>
   </div>
 
