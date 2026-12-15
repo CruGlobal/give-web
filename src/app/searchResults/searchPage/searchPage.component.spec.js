@@ -823,6 +823,11 @@ describe('searchPage', () => {
     };
     const all = (selector) => Array.from(element[0].querySelectorAll(selector));
     const one = (selector) => element[0].querySelector(selector);
+    // The results heading, not the trust section's h2s (EP-2322).
+    const resultsHeadings = () =>
+      all('h2')
+        .filter((h) => !h.closest('search-trust'))
+        .map((h) => norm(h.textContent));
     // The count: the element whose own text is just "N result(s)".
     const countNode = () =>
       all('*').find((el) => /^\d[\d,]* results?$/.test(norm(el.textContent)));
@@ -930,7 +935,7 @@ describe('searchPage', () => {
       render('/search-results.html?type=featured&q=easter');
 
       expect(designationsService.productSearch).toHaveBeenCalled();
-      expect(one('h2')).not.toBeNull();
+      expect(resultsHeadings()).toEqual(['Featured Giving Opportunities']);
       expect(element[0].textContent).not.toMatch(COUNT_TEXT);
     });
 
@@ -951,16 +956,102 @@ describe('searchPage', () => {
       expect(designationsService.productSearch).toHaveBeenLastCalledWith(
         expect.objectContaining({ keyword: 'jones' }),
       );
-      expect(one('h2')).not.toBeNull();
+      expect(resultsHeadings()).toEqual(['All Giving Opportunities']);
       expect(element[0].textContent).not.toMatch(COUNT_TEXT);
     });
 
-    it('shows no h2 and keeps the intro on Missionaries with no query', () => {
+    it('shows no results heading and keeps the intro on Missionaries with no query', () => {
       render('/search-results.html?type=people');
 
-      expect(all('h2')).toHaveLength(0);
+      expect(resultsHeadings()).toEqual([]);
       expect(norm(element[0].textContent)).toContain(INTRO);
     });
+  });
+
+  // EP-2322. The answer keys are deleted before merge, so this keeps the
+  // bottom section's place on the page under test.
+  describe('trust section and Need Help', () => {
+    let $compile, $rootScope, $location, designationsService, element;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$compile_,
+      _$rootScope_,
+      _$location_,
+      _designationsService_,
+      analyticsFactory,
+    ) => {
+      $compile = _$compile_;
+      $rootScope = _$rootScope_;
+      $location = _$location_;
+      designationsService = _designationsService_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+    }));
+
+    const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const render = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+      element = $compile('<search-page></search-page>')($rootScope.$new());
+      $rootScope.$digest();
+    };
+    const headingsNamed = (name) =>
+      Array.from(element[0].querySelectorAll('h2')).filter(
+        (h) => norm(h.textContent) === name,
+      );
+    const isBefore = (a, b) =>
+      Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it.each([
+      ['All, browsing', '/search-results.html', null],
+      ['All, after a search', '/search-results.html?q=smith', null],
+      [
+        'Featured, after a search',
+        '/search-results.html?type=featured&q=x',
+        null,
+      ],
+      ['Missionaries with no search', '/search-results.html?type=people', null],
+      ['loading', '/search-results.html?q=smith', () => new Subject()],
+      [
+        'search failed',
+        '/search-results.html?q=smith',
+        () => Observable.throw(new Error('boom')),
+      ],
+      [
+        'nothing found',
+        '/search-results.html?q=zzzz',
+        () => Observable.of(answer([])),
+      ],
+    ])(
+      '%s: shows each heading once, below the results and outside the live and busy areas',
+      (_label, url, result) => {
+        if (result) {
+          designationsService.productSearch.mockReturnValue(result());
+        }
+        render(url);
+
+        const trust = headingsNamed('Give with confidence');
+        const help = headingsNamed('Need Help?');
+        expect([trust.length, help.length]).toEqual([1, 1]);
+        expect(isBefore(trust[0], help[0])).toBe(true);
+        const busy = element[0].querySelector('[aria-busy]');
+        expect(busy).not.toBeNull();
+        [trust[0], help[0]].forEach((h) => {
+          expect(h.closest('[aria-live], [aria-busy]')).toBeNull();
+          expect(isBefore(busy, h)).toBe(true);
+        });
+      },
+    );
   });
 
   describe('page path', () => {

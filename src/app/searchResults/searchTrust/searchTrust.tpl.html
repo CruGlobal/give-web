@@ -1,0 +1,56 @@
+<!-- Two boxes side by side or stacked. Not a list, and not landmarks. -->
+<div class="give-search__trust-row">
+  <div class="give-search__trust">
+    <img
+      class="give-search__trust-logo"
+      ng-src="{{ $ctrl.logoUrl }}"
+      width="240"
+      height="150"
+      alt=""
+    />
+    <div class="give-search__trust-body">
+      <h2 class="give-search__box-title">
+        {{ 'Give with confidence' | translate }}
+      </h2>
+      <!-- Long sentences are kept on one line, so Prettier can't put a line
+           break inside the string and change its translation id. -->
+      <!-- prettier-ignore -->
+      <p class="give-search__trust-line">
+        {{ 'We are committed to financial integrity, careful stewardship and secure giving.' | translate }}
+      </p>
+      <!-- Capitals come from CSS, so the page text stays sentence case. -->
+      <div class="give-search__trust-links">
+        <a
+          class="give-search__trust-link give-search__trust-link--primary"
+          ng-href="{{ $ctrl.policiesUrl }}"
+          >{{ 'Our policies' | translate }}</a
+        >
+        <a class="give-search__trust-link" ng-href="{{ $ctrl.annualReportUrl }}"
+          >{{ 'View annual report' | translate }}</a
+        >
+      </div>
+      <!-- prettier-ignore -->
+      <p class="give-search__trust-note">
+        {{ 'Cru is a 501(c)(3) nonprofit organization. Contributions are tax-deductible as allowed by law.' | translate }}
+      </p>
+    </div>
+  </div>
+
+  <!-- A <p translate> drops the links inside it, so each sentence is split
+       around its links and the pieces are translated one by one. The phone
+       number and email address are data, not copy. -->
+  <div class="give-search__help">
+    <h2 class="give-search__box-title">{{ 'Need Help?' | translate }}</h2>
+    <p>
+      {{ 'Call us at' | translate }}
+      <a href="tel:+18882787233">(888) 278-7233</a>
+      {{ 'from 9:00 a.m. to 5:00 p.m. ET, Monday–Friday, or email us at' |
+      translate }}
+      <a href="mailto:eGift@cru.org">eGift@cru.org</a>.
+    </p>
+    <p>
+      {{ 'Get help 24/7 from our' | translate }}
+      <a href="/frequently-asked-questions.html">{{ 'FAQs' | translate }}</a>.
+    </p>
+  </div>
+</div>

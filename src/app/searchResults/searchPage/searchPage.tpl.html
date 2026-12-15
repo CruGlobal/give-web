@@ -142,6 +142,9 @@
     </div>
   </div>
 
-  <!-- Bottom area. T20 adds Give with confidence and Need Help here. -->
-  <div class="give-search__bottom"></div>
+  <!-- Bottom area (EP-2322): Give with confidence and Need Help. Outside the
+       results and every ng-if, so it shows on every tab and in every state. -->
+  <div class="give-search__bottom">
+    <search-trust></search-trust>
+  </div>
 </div>
