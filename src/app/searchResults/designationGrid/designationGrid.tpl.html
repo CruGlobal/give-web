@@ -1,7 +1,9 @@
 <ul class="designation-grid">
+  <!-- data-card-key lets Load more find the first new card to focus. -->
   <li
     class="designation-grid__item"
     ng-repeat="card in $ctrl.cards track by $ctrl.trackKey(card, $index)"
+    data-card-key="{{ card.key }}"
   >
     <designation-card
       card="card"

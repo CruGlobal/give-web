@@ -1,5 +1,7 @@
 import angular from 'angular';
 import includes from 'lodash/includes';
+import 'rxjs/add/operator/map';
+import 'rxjs/add/operator/do';
 
 import commonModule from 'common/common.module';
 import designationsService from 'common/services/api/designations.service';
@@ -7,6 +9,8 @@ import analyticsFactory from 'app/analytics/analytics.factory';
 import designationGrid from '../designationGrid/designationGrid.component';
 import searchTrust from '../searchTrust/searchTrust.component';
 import featuredGroups from '../featuredGroups/featuredGroups.component';
+import loadMore from '../loadMore/loadMore.component';
+import { pageOf } from '../loadMore/pageOf';
 import { ministryOrder } from '../ministryOrder/ministryOrder';
 
 import template from './searchPage.tpl.html';
@@ -52,6 +56,9 @@ export const TABS = [
   },
 ];
 const TYPES = ['people', 'ministries', 'featured'];
+// Skeleton cards at the end of the grid while a Load more batch loads: one
+// row on the widest grid.
+const MORE_SKELETONS = 4;
 
 // The Featured tab's switch (EP-2237), By date first.
 export const FEATURED_GROUPINGS = [
@@ -127,10 +134,6 @@ class SearchPageController {
     // only once. Back and forward come through here.
     this.$scope.$on('$locationChangeSuccess', () => this.syncFromLocation());
     this.analyticsFactory.pageLoaded();
-  }
-
-  $onDestroy() {
-    this.cancelRequest();
   }
 
   setParams(params) {
@@ -229,79 +232,99 @@ class SearchPageController {
     this.runSearch();
   }
 
-  cancelRequest() {
-    if (this.request) {
-      this.request.unsubscribe();
-      this.request = null;
-    }
-  }
-
+  // Starts the list over for the current params. <load-more> then asks for
+  // its batches through loadPage and reports them through onList, and it
+  // drops any answer for the old list (EP-2327).
   runSearch() {
-    // Drop any request still running, so its late answer can't replace
-    // the results of this newer one.
-    this.cancelRequest();
     this.searchError = false;
     this.results = null;
     // Total hits for the current search, for the count. Null when no search
     // has answered (ministries list, intro text, loading or error).
     this.found = null;
-    this.loading = false;
+    this.moreSkeletons = 0;
 
     const type = this.searchParams.type;
-    const pagePath = this.pagePath.replace(/\.html$/, '');
-    const mayHaveMinistries = type === undefined || type === 'ministries';
-
     if (!this.hasQuery() && type === 'people') {
       // Missionaries with no search shows the intro text (random set is T18).
-      return;
+      this.listMode = null;
+    } else if (!this.hasQuery() && this.mayHaveMinistries()) {
+      this.listMode = 'ministries';
+    } else {
+      this.listMode = 'search';
     }
+    this.loading = this.listMode !== null;
+    // A new key tells <load-more> to start over.
+    this.resetKey = (this.resetKey || 0) + 1;
 
-    this.loading = true;
-
-    if (!this.hasQuery() && mayHaveMinistries) {
-      this.request = this.designationsService
-        .ministriesList(pagePath)
-        .subscribe(
-          // All keeps the AEM order until T16 sets its own.
-          (results) =>
-            this.showResults(
-              type === 'ministries' ? ministryOrder(results) : results,
-            ),
-          (error) => this.showError('Error loading ministries list', error),
-        );
-      return;
-    }
-
-    // The params this request was sent with, for the analytics call.
-    const params = { ...this.searchParams };
-    // All and Ministries can return ministry hits, which take their summary
-    // and photo from this page's ministries list.
-    const query = mayHaveMinistries ? { ...params, pagePath } : params;
-    this.request = this.designationsService.productSearch(query).subscribe(
-      (results) => {
-        this.showResults(results.hits);
-        this.found = results.found;
-        this.analyticsFactory.search(params, results);
-      },
-      (error) => this.showError('Error loading search results', error),
-    );
-
-    if (type) {
+    if (this.listMode === 'search' && type) {
       this.analyticsFactory.setEvent('search filter');
     }
   }
 
-  showResults(results) {
-    this.results = results;
-    this.loading = false;
+  // All and Ministries can show ministries, which take their summary and
+  // photo from this page's ministries list.
+  mayHaveMinistries() {
+    const type = this.searchParams.type;
+    return type === undefined || type === 'ministries';
   }
 
-  showError(message, error) {
-    this.results = null;
-    this.found = null;
-    this.searchError = true;
+  // One batch of the current list, for <load-more>. `cursor` is null for the
+  // first batch, then the `next` of the batch before.
+  loadPage(cursor, size) {
+    const start = cursor || 0;
+    const pagePath = this.pagePath.replace(/\.html$/, '');
+
+    if (this.listMode === 'ministries') {
+      // The list comes in one piece, so sort it, then hand it out a batch at
+      // a time. All keeps the AEM order until T16 sets its own (EP-2236).
+      const sort = this.searchParams.type === 'ministries';
+      return this.designationsService
+        .ministriesList(pagePath)
+        .map((results) =>
+          pageOf(sort ? ministryOrder(results) : results, cursor, size),
+        )
+        .do(null, (error) =>
+          this.$log.error('Error loading ministries list', error),
+        );
+    }
+
+    // The params this request was sent with, for the analytics call.
+    const params = { ...this.searchParams };
+    const query = this.mayHaveMinistries() ? { ...params, pagePath } : params;
+    return this.designationsService.productSearch({ ...query, start, size }).do(
+      (results) => {
+        // One search event per search, after its first batch.
+        if (cursor === null) {
+          this.analyticsFactory.search(params, results);
+        }
+      },
+      (error) => this.$log.error('Error loading search results', error),
+    );
+  }
+
+  // What <load-more> reports: every card so far, the total, and whether a
+  // batch is out or failed. The first batch keeps today's loading line and
+  // error message; a later one shows skeletons, and its failure is handled
+  // by <load-more>.
+  onList(cards, found, loading, failed) {
+    if (!cards.length && loading) {
+      this.results = null;
+      this.loading = true;
+      return;
+    }
+    if (!cards.length && failed) {
+      this.results = null;
+      this.found = null;
+      this.searchError = true;
+      this.loading = false;
+      return;
+    }
+    this.results = cards;
+    // The count is only for searches, as before.
+    this.found = this.listMode === 'search' ? found : null;
+    this.searchError = false;
     this.loading = false;
-    this.$log.error(message, error);
+    this.moreSkeletons = loading ? MORE_SKELETONS : 0;
   }
 }
 
@@ -314,6 +337,7 @@ export default angular
     designationGrid.name,
     featuredGroups.name,
     searchTrust.name,
+    loadMore.name,
   ])
   .component(componentName, {
     controller: SearchPageController,

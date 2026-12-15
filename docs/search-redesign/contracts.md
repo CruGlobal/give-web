@@ -17,11 +17,11 @@ The shapes every lane builds against. If you need another lane's piece and it is
 ```
 AWS index fields (Lane 1) -> /search and /search/random in cortex_gateway (Lane 5)
   -> designationsService in give-web (Lane 2) -> one Card object
-  -> infinite scroll (Lane 2) loads batches of Cards -> card grid (Lane 3) draws them
+  -> Load more (Lane 2) loads batches of Cards -> card grid (Lane 3) draws them
   -> tabs and page shell (Lanes 2 and 3) wire it together
 ```
 
-Every list on every tab is made of the same **Card** object (section 2). The service builds it, the scroll loads it, and the grid draws it. Nobody else reshapes it.
+Every list on every tab is made of the same **Card** object (section 2). The service builds it, Load more loads it, and the grid draws it. Nobody else reshapes it.
 
 ---
 
@@ -39,7 +39,7 @@ Added to both CloudSearch domains, cru-search-uat first and then cru-search. Bot
 
 ## 2. Card (owner: Tim for display, Tam for building it, T13 and T11)
 
-The one object every card, grid, tab and scroll uses. `designationsService` builds it from a search hit or a ministries list item.
+The one object every card, grid, tab and Load more uses. `designationsService` builds it from a search hit or a ministries list item.
 
 ```js
 {
@@ -81,13 +81,14 @@ A card with a missing or unknown `facet` shows no label, the `desig-src` thumbna
 <designation-grid
   cards="$ctrl.cards"            <!-- Card[] -->
   show-badges="false"            <!-- true on All only -->
-  skeleton-count="0">            <!-- > 0 shows that many skeleton cards (first load) -->
+  skeleton-count="0">            <!-- > 0 shows that many skeleton cards after the cards (first load, or a Load more batch) -->
 </designation-grid>
 ```
 
 - The grid shows 1 per row under 768px (the phone card), 2 per row from 768px to 1049px and 4 per row from 1050px, with one height per row and buttons pinned to the bottom.
 - The phone card is horizontal: a 4:3 image on the left, then the label, the name, and one line (missionary: "ministry | #number"; others: "#number"). No buttons and no summary. The whole card links to `path`.
 - Featured grouping (by month or ministry) is the Featured tab's job. It renders one grid per group.
+- Each card's list item carries `data-card-key="{{ card.key }}"`. Load more uses it to move focus to the first new card (section 4).
 - The card has no outputs. It handles Give and the link itself.
 
 ## 3. Search service (owner: Tam, T11)
@@ -155,26 +156,29 @@ export function ministryName(orgId) {
 }
 ```
 
-## 4. Infinite scroll (owner: Tam, T26)
+## 4. Load more (owner: Tam, T26)
 
-The infinite scroll does the paging and the parent tab draws the cards. It sits under the grid.
+Every list shows 48 cards, then a "Load more" button that adds 48 more per click (Joanna's Dec 10 design, EP-2295). The button sits under the grid and above the trust section. `<load-more>` does the paging and the parent tab draws the cards. Place it after the grid (or the last grid, on Featured), inside the same container.
 
 ```html
-<designation-grid cards="$ctrl.cards" show-badges="$ctrl.showBadges"></designation-grid>
-<infinite-scroll
+<designation-grid cards="$ctrl.cards" skeleton-count="$ctrl.moreSkeletons"></designation-grid>
+<load-more
   load-page="$ctrl.loadPage(cursor, size)"  <!-- must return Observable or Promise of { hits: Card[], found, next } -->
   reset-key="$ctrl.resetKey"                <!-- change it (new tab, new search, new shuffle) to start over -->
-  page-size="24"
-  on-change="$ctrl.onScroll(cards, found, done)">
-</infinite-scroll>
+  page-size="48"
+  on-change="$ctrl.onList(cards, found, done, loading, failed)">
+</load-more>
 ```
 
-- `cursor` is `null` for the first batch. After that, it is whatever the last batch returned as `next`. The scroll never does paging math itself.
-- For search lists the tab's `loadPage` passes `cursor` (or 0) as `start` to `productSearch`. For the random set it passes it as `after` to `randomMissionaries`. Both return `next`, so every list pages the same way.
-- `onChange` fires after every batch. `cards` is the full list so far, with repeats (same `key`) removed as a backstop. `found` is the total. `done` is true once a batch returns `next: null`.
-- When `done` and `found` is over 10,000, the scroll shows the "showing first 10,000, try a more exact search" line.
-- Prefetch: the next batch is fetched as soon as one renders, and added about two rows from the end.
-- This component draws only its own parts: the skeleton row while waiting, the error message with Retry, the "showing first 10,000, try a more exact search" line, and a polite live region.
+- `cursor` is `null` for the first batch. After that, it is whatever the last batch returned as `next`. The component never does paging math itself.
+- For search lists the tab's `loadPage` passes `cursor` (or 0) as `start` to `productSearch`. For the random set it passes it as `after` to `randomMissionaries`. Both return `next`, so every list pages the same way. A list that comes in one piece (`ministriesList`) is handed out 48 at a time by the tab's `loadPage`, with `next` as the index of the next card: `pageOf(list, cursor, size)` in `loadMore/pageOf.js` does that math, so use it rather than writing it again.
+- The component loads the first batch itself, on start and whenever `reset-key` changes. An answer for an old key is ignored.
+- `onChange` fires whenever the list changes: a batch starts loading, arrives or fails. `cards` is the full list so far, with repeats (same `key`) removed. `found` is the total (null before the first answer). `done` is true once a batch returns `next: null`. `loading` is true while a batch the visitor waits for is out (the first, or one after a click). `failed` is true when that batch failed.
+- While `loading` and there are cards already, the tab passes 4 to the grid's `skeleton-count`, so one row of skeletons sits at the end of the grid.
+- After a click, focus moves to the first new card's name link. The grid marks each item with `data-card-key="{{ card.key }}"`, and the component finds the item there, so this works across several grids (Featured's groups).
+- This component draws only its own parts: the button, the "We couldn't load more results." message (the button then reads "Retry"), the "Showing the first 10,000 results. Try a more exact search." line when `done` and `found` is over 10,000, and a polite live region ("48 more results loaded").
+- While a batch loads, the button stays in place with `aria-disabled="true"`, so keyboard focus is not lost.
+- Fetch early: when the button comes within about one screen of the viewport, the next batch is fetched in the background, once. A click then shows it at once. No IntersectionObserver means no early fetch.
 - The first page's skeleton and first-load errors belong to the tab, not this component. Lane 2's states (T19) supply the look of both.
 - The random set uses the same component. Its `loadPage` keeps `seed` from the first answer and sends it back with each `cursor`.
 
@@ -227,3 +231,5 @@ The infinite scroll does the paging and the parent tab draws the cards. It sits 
 | 2026-12-08 | 3, 4, 5 | Random order is a per-person lottery number, not a shuffle. `cursor`/`after`/`next` replace `start` and `pool_version` for the random set, and every list pages by `next`                                                                                                             | William |
 | 2026-12-11 | 2       | Card display follows the Dec 10 design (EP-2295): person icon for missionaries with no photo, a label above the name that never shows on featured, 2 per row on tablets, and the phone card. EP-2326                                                                                  | Tim     |
 | 2026-12-11 | 3       | `productSearch` takes an optional `pagePath` that turns on the ministry `summary`/`photo` join. `size` is cut at 10,000. `has_cover_photo` is read as `1` or `'1'`. `ministriesList` is cached. Default `size` is 48 for Load more (EP-2295); `randomMissionaries` defaults to 48 too | Tam     |
+| 2026-12-15 | 2, 4    | Section 4 is now Load more, not infinite scroll (EP-2295, Dec 10): 48 per batch, a button above the trust section, `on-change` adds `loading` and `failed`, focus moves to the first new card, and the next batch is fetched early. Grid items carry `data-card-key`. EP-2327         | Tam     |
+| 2026-12-15 | 4       | Lists that come in one piece page through `pageOf(list, cursor, size)` (`loadMore/pageOf.js`). EP-2327                                                                                                                                                                                | Tam     |

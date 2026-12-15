@@ -40,6 +40,19 @@ const noQuery = (type) => ({
   type,
 });
 
+// Tests that mount the controller without its template have no <load-more>
+// to ask for batches (EP-2327). This does what it does for the first batch:
+// ask loadPage, then report the list through onList.
+const loadFirstBatch = (ctrl) => {
+  if (!ctrl.listMode) {
+    return;
+  }
+  ctrl.loadPage(null, 48).subscribe(
+    (results) => ctrl.onList(results.hits, results.found, false, false),
+    () => ctrl.onList([], null, false, true),
+  );
+};
+
 describe('searchPage', () => {
   describe('TABS', () => {
     it('lists the four tabs in the design order with their address type and header words', () => {
@@ -187,7 +200,7 @@ describe('searchPage', () => {
     });
 
     describe('$onInit', () => {
-      it('reads the address, runs the search and fires page load once', () => {
+      it('reads the address, starts the search list and fires page load once', () => {
         goTo('/search-results.html?type=ministries&q=city');
         $ctrl.$onInit();
 
@@ -196,7 +209,8 @@ describe('searchPage', () => {
           keyword: 'city',
         });
         expect($ctrl.term).toEqual('city');
-        expect(designationsService.productSearch).toHaveBeenCalledTimes(1);
+        expect($ctrl.listMode).toEqual('search');
+        expect($ctrl.resetKey).toEqual(1);
         expect(analyticsFactory.pageLoaded).toHaveBeenCalledTimes(1);
       });
 
@@ -546,7 +560,9 @@ describe('searchPage', () => {
         (type) => {
           $ctrl.setParams(noQuery(type));
           $ctrl.runSearch();
+          loadFirstBatch($ctrl);
 
+          expect($ctrl.listMode).toEqual('ministries');
           expect(designationsService.ministriesList).toHaveBeenCalledWith(
             '/search-results',
           );
@@ -573,9 +589,15 @@ describe('searchPage', () => {
         const params = { ...noQuery(undefined), keyword: 'smith' };
         $ctrl.setParams(params);
         $ctrl.runSearch();
+        loadFirstBatch($ctrl);
 
         const sent = designationsService.productSearch.mock.calls[0][0];
-        expect(sent).toEqual({ ...params, pagePath: '/search-results' });
+        expect(sent).toEqual({
+          ...params,
+          pagePath: '/search-results',
+          start: 0,
+          size: 48,
+        });
         expect(sent).not.toBe($ctrl.searchParams);
         expect(analyticsFactory.search).toHaveBeenCalledWith(
           params,
@@ -588,10 +610,13 @@ describe('searchPage', () => {
       it('runs a featured search with no keyword', () => {
         $ctrl.setParams(noQuery('featured'));
         $ctrl.runSearch();
+        loadFirstBatch($ctrl);
 
-        expect(designationsService.productSearch).toHaveBeenCalledWith(
-          noQuery('featured'),
-        );
+        expect(designationsService.productSearch).toHaveBeenCalledWith({
+          ...noQuery('featured'),
+          start: 0,
+          size: 48,
+        });
       });
 
       it('fires the search filter event for a server search on a tab', () => {
@@ -628,20 +653,15 @@ describe('searchPage', () => {
         expect($ctrl.results).toBeNull();
       });
 
-      it('cancels the previous request so its late answer is dropped', () => {
-        const older = new Subject();
-        designationsService.productSearch
-          .mockReturnValueOnce(older)
-          .mockReturnValueOnce(Observable.of(answer(MINISTRIES)));
+      it('gives <load-more> a new reset key, so it drops the old list and its late answers', () => {
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'smith' });
         $ctrl.runSearch();
+        const first = $ctrl.resetKey;
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
         $ctrl.runSearch();
 
-        expect(older.observers).toHaveLength(0);
-        older.next(answer(PEOPLE));
-        expect($ctrl.results).toEqual(MINISTRIES);
-        expect(analyticsFactory.search).toHaveBeenCalledTimes(1);
+        expect($ctrl.resetKey).not.toEqual(first);
+        expect(designationsService.productSearch).not.toHaveBeenCalled();
       });
 
       it('shows the error state when the search fails, with no search event', () => {
@@ -650,6 +670,7 @@ describe('searchPage', () => {
         );
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'smith' });
         $ctrl.runSearch();
+        loadFirstBatch($ctrl);
 
         expect($ctrl.searchError).toBe(true);
         expect($ctrl.results).toBeNull();
@@ -664,41 +685,200 @@ describe('searchPage', () => {
         );
         $ctrl.setParams(noQuery(undefined));
         $ctrl.runSearch();
+        loadFirstBatch($ctrl);
 
         expect($ctrl.searchError).toBe(true);
         expect($log.error.logs[0][0]).toEqual('Error loading ministries list');
       });
     });
 
-    describe('showError', () => {
-      it('clears results, stops loading, flags the error and logs it', () => {
-        const error = new Error('boom');
+    describe('onList', () => {
+      it('clears results, stops loading and flags the error when the first batch fails', () => {
         $ctrl.results = PEOPLE;
         $ctrl.loading = true;
-        $ctrl.showError('Something failed', error);
+        $ctrl.onList([], null, false, true);
 
         expect($ctrl.results).toBeNull();
         expect($ctrl.loading).toBe(false);
         expect($ctrl.searchError).toBe(true);
-        expect($log.error.logs).toEqual([['Something failed', error]]);
+      });
+
+      it('drops the old cards and shows the loading line while a new list loads', () => {
+        $ctrl.results = PEOPLE;
+        $ctrl.loading = false;
+        $ctrl.onList([], null, true, false);
+
+        expect($ctrl.results).toBeNull();
+        expect($ctrl.loading).toBe(true);
+      });
+
+      it('shows 4 skeleton cards while a later batch loads, then none', () => {
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, true, false);
+
+        expect($ctrl.moreSkeletons).toEqual(4);
+        expect($ctrl.results).toEqual(PEOPLE);
+        // The page's own loading line is for the first batch only.
+        expect($ctrl.loading).toBe(false);
+
+        $ctrl.onList(PEOPLE.concat(MINISTRIES), 120, false, false);
+        expect($ctrl.moreSkeletons).toEqual(0);
+      });
+
+      it('keeps the cards and shows no page error when a later batch fails', () => {
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, false, true);
+
+        expect($ctrl.results).toEqual(PEOPLE);
+        expect($ctrl.found).toEqual(120);
+        expect($ctrl.searchError).toBe(false);
+        expect($ctrl.moreSkeletons).toEqual(0);
+      });
+
+      it('keeps the count for searches only', () => {
+        $ctrl.listMode = 'ministries';
+        $ctrl.onList(MINISTRIES, 60, false, false);
+        expect($ctrl.found).toBeNull();
+
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, false, false);
+        expect($ctrl.found).toEqual(120);
       });
     });
 
-    describe('$onDestroy', () => {
-      it('cancels a running request', () => {
-        const pending = new Subject();
-        designationsService.productSearch.mockReturnValue(pending);
+    describe('listMode', () => {
+      it.each([
+        ['the Missionaries intro', noQuery('people'), null],
+        [
+          'a Missionaries search',
+          { ...noQuery('people'), keyword: 'smith' },
+          'search',
+        ],
+        [
+          'an old name link',
+          { ...noQuery('people'), last_name: 'Smith' },
+          'search',
+        ],
+        ['All with no search', noQuery(undefined), 'ministries'],
+        ['Ministries with no search', noQuery('ministries'), 'ministries'],
+        [
+          'a Ministries search',
+          { ...noQuery('ministries'), keyword: 'cru' },
+          'search',
+        ],
+        ['Featured with no search', noQuery('featured'), 'search'],
+        [
+          'an All search',
+          { ...noQuery(undefined), keyword: 'smith' },
+          'search',
+        ],
+      ])('is right for %s', (_, params, mode) => {
+        $ctrl.setParams(params);
+        $ctrl.runSearch();
+
+        expect($ctrl.listMode).toEqual(mode);
+        expect($ctrl.loading).toBe(mode !== null);
+      });
+    });
+
+    describe('loadPage', () => {
+      const take = (observable) => {
+        let value;
+        observable.subscribe((v) => (value = v));
+        return value;
+      };
+
+      it('hands the ministries list out one batch at a time', () => {
+        const list = [1, 2, 3, 4, 5].map((n) => ({ ...MINISTRIES[0], key: n }));
+        designationsService.ministriesList.mockReturnValue(Observable.of(list));
+        $ctrl.setParams(noQuery('ministries'));
+        $ctrl.runSearch();
+
+        expect(take($ctrl.loadPage(null, 2))).toEqual({
+          hits: list.slice(0, 2),
+          found: 5,
+          next: 2,
+        });
+        expect(take($ctrl.loadPage(2, 2))).toEqual({
+          hits: list.slice(2, 4),
+          found: 5,
+          next: 4,
+        });
+        expect(take($ctrl.loadPage(4, 2))).toEqual({
+          hits: list.slice(4),
+          found: 5,
+          next: null,
+        });
+        expect(designationsService.ministriesList).toHaveBeenCalledWith(
+          '/search-results',
+        );
+        expect(designationsService.productSearch).not.toHaveBeenCalled();
+      });
+
+      it('asks productSearch from the cursor, with the batch size', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'smith' });
+        $ctrl.runSearch();
+        take($ctrl.loadPage(96, 48));
+
+        expect(designationsService.productSearch).toHaveBeenCalledWith({
+          ...noQuery('people'),
+          keyword: 'smith',
+          start: 96,
+          size: 48,
+        });
+      });
+
+      it('sends the page path for ministry hits on Ministries searches', () => {
+        $ctrl.setParams({ ...noQuery('ministries'), keyword: 'cru' });
+        $ctrl.runSearch();
+        take($ctrl.loadPage(48, 48));
+
+        expect(designationsService.productSearch).toHaveBeenCalledWith({
+          ...noQuery('ministries'),
+          keyword: 'cru',
+          pagePath: '/search-results',
+          start: 48,
+          size: 48,
+        });
+      });
+
+      it('sends the search event for the first batch only', () => {
+        const params = { ...noQuery('people'), keyword: 'smith' };
+        $ctrl.setParams(params);
+        $ctrl.runSearch();
+        take($ctrl.loadPage(null, 48));
+        take($ctrl.loadPage(48, 48));
+
+        expect(analyticsFactory.search).toHaveBeenCalledTimes(1);
+        expect(analyticsFactory.search).toHaveBeenCalledWith(
+          params,
+          answer(PEOPLE),
+        );
+      });
+
+      it('logs a later batch that fails and leaves the page error alone', () => {
+        designationsService.productSearch.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'smith' });
+        $ctrl.runSearch();
+        $ctrl.loadPage(48, 48).subscribe(
+          () => {},
+          () => {},
+        );
+
+        expect($log.error.logs[0][0]).toEqual('Error loading search results');
+        expect($ctrl.searchError).toBe(false);
+      });
+    });
+
+    describe('requests', () => {
+      it('sends none itself: <load-more> sends and cancels them', () => {
         $ctrl.setParams({ ...noQuery(undefined), keyword: 'smith' });
         $ctrl.runSearch();
 
-        $ctrl.$onDestroy();
-
-        expect(pending.observers).toHaveLength(0);
-        expect($ctrl.request).toBeNull();
-      });
-
-      it('is safe with no request', () => {
-        expect(() => $ctrl.$onDestroy()).not.toThrow();
+        expect(designationsService.productSearch).not.toHaveBeenCalled();
+        expect(designationsService.ministriesList).not.toHaveBeenCalled();
       });
     });
   });
@@ -787,6 +967,14 @@ describe('searchPage', () => {
       expect(liveText()).toContain(
         'An error occurred while processing your search query. Please try again.',
       );
+    });
+
+    it('has no <load-more> and asks for nothing on the Missionaries intro', () => {
+      render('/search-results.html?type=people');
+
+      expect(element[0].querySelector('load-more')).toBeNull();
+      expect(designationsService.productSearch).not.toHaveBeenCalled();
+      expect(designationsService.ministriesList).not.toHaveBeenCalled();
     });
   });
 
@@ -1095,6 +1283,7 @@ describe('searchPage', () => {
           $scope: $rootScope.$new(),
         });
         ctrl.$onInit();
+        loadFirstBatch(ctrl);
         $rootScope.$digest();
         return ctrl;
       };
@@ -1114,6 +1303,7 @@ describe('searchPage', () => {
       clearCalls();
 
       goTo('/give/find-a-missionary.html?q=smith');
+      loadFirstBatch(ctrl);
 
       expect(ctrl.searchParams).toEqual({
         ...noQuery(undefined),
@@ -1453,6 +1643,7 @@ describe('searchPage', () => {
           $scope: $rootScope.$new(),
         });
         ctrl.$onInit();
+        loadFirstBatch(ctrl);
         $rootScope.$digest();
         return ctrl;
       };
@@ -1498,7 +1689,7 @@ describe('searchPage', () => {
     it('clears found when it shows an error', () => {
       const ctrl = mount('/search-results.html?q=smith');
 
-      ctrl.showError('Error loading search results', new Error('boom'));
+      ctrl.onList([], null, false, true);
 
       expect(ctrl.found).toBeNull();
     });
@@ -1631,6 +1822,7 @@ describe('searchPage', () => {
 
       $ctrl.setParams(noQuery('ministries'));
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
 
       expect(names($ctrl.results)).toEqual(L1_SORTED);
       expect($ctrl.results).toHaveLength(6);
@@ -1674,11 +1866,12 @@ describe('searchPage', () => {
       );
 
       reach();
+      loadFirstBatch($ctrl);
 
       expect(names($ctrl.results)).toEqual(L1_SORTED);
     });
 
-    it('B3: shows every ministry in order when there are more than 48', () => {
+    it('B3: shows every ministry in order when there are more than 48, 48 at a time', () => {
       // '50' down to '01'
       const twoDigits = Array.from({ length: 50 }, (_, i) =>
         String(50 - i).padStart(2, '0'),
@@ -1691,12 +1884,22 @@ describe('searchPage', () => {
 
       $ctrl.setParams(noQuery('ministries'));
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
 
-      expect($ctrl.results).toHaveLength(51);
-      expect(names($ctrl.results)).toEqual([
+      const sorted = [
         'Cru Greatest Needs',
         ...[...twoDigits].reverse().map((n) => `Ministry ${n}`),
-      ]);
+      ];
+      // Load more hands the sorted list out 48 at a time (EP-2327).
+      expect(names($ctrl.results)).toEqual(sorted.slice(0, 48));
+
+      let second;
+      $ctrl.loadPage(48, 48).subscribe((batch) => {
+        second = batch;
+      });
+      expect(names(second.hits)).toEqual(sorted.slice(48));
+      expect(second.found).toBe(51);
+      expect(second.next).toBeNull();
     });
 
     it('B4: sorts A to Z with no 0763355 and puts a ministry with no name last', () => {
@@ -1711,6 +1914,7 @@ describe('searchPage', () => {
 
       $ctrl.setParams(noQuery('ministries'));
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
 
       expect(numbers($ctrl.results)).toEqual([
         '2863856',
@@ -1726,6 +1930,8 @@ describe('searchPage', () => {
         () => {
           $ctrl.setParams({ ...noQuery('ministries'), keyword: 'cru' });
           $ctrl.runSearch();
+          loadFirstBatch($ctrl);
+          loadFirstBatch($ctrl);
         },
       ],
       [
@@ -1733,6 +1939,7 @@ describe('searchPage', () => {
         () => {
           goTo('/search-results.html?type=ministries&q=cru');
           $ctrl.$onInit();
+          loadFirstBatch($ctrl);
         },
       ],
     ])(
@@ -1769,6 +1976,7 @@ describe('searchPage', () => {
 
       $ctrl.setParams(noQuery(undefined));
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
 
       expect(names($ctrl.results)).toEqual(L1_NAMES);
     });
@@ -1780,9 +1988,11 @@ describe('searchPage', () => {
 
       $ctrl.setParams(noQuery('ministries'));
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
       expect(names($ctrl.results)).toEqual(L1_SORTED);
 
       $ctrl.selectTab(undefined);
+      loadFirstBatch($ctrl);
       expect(names($ctrl.results)).toEqual(L1_NAMES);
 
       expect(list).toHaveLength(saved.length);
@@ -1807,6 +2017,7 @@ describe('searchPage', () => {
 
       $ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
       $ctrl.runSearch();
+      loadFirstBatch($ctrl);
 
       expect(names($ctrl.results)).toEqual([
         ' Jesus Film Project',
