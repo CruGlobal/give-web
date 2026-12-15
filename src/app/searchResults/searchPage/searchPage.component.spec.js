@@ -41,15 +41,8 @@ const loadFirstBatch = (ctrl) => {
     return;
   }
   ctrl.loadPage(null, 48).subscribe(
-    (results) =>
-      ctrl.onList(
-        results.hits,
-        results.found,
-        results.next === null,
-        false,
-        false,
-      ),
-    () => ctrl.onList([], null, false, false, true),
+    (results) => ctrl.onList(results.hits, results.found, false, false),
+    () => ctrl.onList([], null, false, true),
   );
 };
 
@@ -696,7 +689,7 @@ describe('searchPage', () => {
       it('clears results, stops loading and flags the error when the first batch fails', () => {
         $ctrl.results = PEOPLE;
         $ctrl.loading = true;
-        $ctrl.onList([], null, false, false, true);
+        $ctrl.onList([], null, false, true);
 
         expect($ctrl.results).toBeNull();
         expect($ctrl.loading).toBe(false);
@@ -706,7 +699,7 @@ describe('searchPage', () => {
       it('drops the old cards and shows the loading line while a new list loads', () => {
         $ctrl.results = PEOPLE;
         $ctrl.loading = false;
-        $ctrl.onList([], null, false, true, false);
+        $ctrl.onList([], null, true, false);
 
         expect($ctrl.results).toBeNull();
         expect($ctrl.loading).toBe(true);
@@ -714,20 +707,20 @@ describe('searchPage', () => {
 
       it('shows 4 skeleton cards while a later batch loads, then none', () => {
         $ctrl.listMode = 'search';
-        $ctrl.onList(PEOPLE, 120, false, true, false);
+        $ctrl.onList(PEOPLE, 120, true, false);
 
         expect($ctrl.moreSkeletons).toEqual(4);
         expect($ctrl.results).toEqual(PEOPLE);
         // The page's own loading line is for the first batch only.
         expect($ctrl.loading).toBe(false);
 
-        $ctrl.onList(PEOPLE.concat(MINISTRIES), 120, false, false, false);
+        $ctrl.onList(PEOPLE.concat(MINISTRIES), 120, false, false);
         expect($ctrl.moreSkeletons).toEqual(0);
       });
 
       it('keeps the cards and shows no page error when a later batch fails', () => {
         $ctrl.listMode = 'search';
-        $ctrl.onList(PEOPLE, 120, false, false, true);
+        $ctrl.onList(PEOPLE, 120, false, true);
 
         expect($ctrl.results).toEqual(PEOPLE);
         expect($ctrl.found).toEqual(120);
@@ -737,11 +730,11 @@ describe('searchPage', () => {
 
       it('keeps the count for searches only', () => {
         $ctrl.listMode = 'ministries';
-        $ctrl.onList(MINISTRIES, 60, false, false, false);
+        $ctrl.onList(MINISTRIES, 60, false, false);
         expect($ctrl.found).toBeNull();
 
         $ctrl.listMode = 'search';
-        $ctrl.onList(PEOPLE, 120, false, false, false);
+        $ctrl.onList(PEOPLE, 120, false, false);
         expect($ctrl.found).toEqual(120);
       });
     });
@@ -1689,7 +1682,7 @@ describe('searchPage', () => {
     it('clears found when it shows an error', () => {
       const ctrl = mount('/search-results.html?q=smith');
 
-      ctrl.onList([], null, false, false, true);
+      ctrl.onList([], null, false, true);
 
       expect(ctrl.found).toBeNull();
     });

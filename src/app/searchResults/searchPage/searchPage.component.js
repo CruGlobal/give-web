@@ -9,6 +9,7 @@ import analyticsFactory from 'app/analytics/analytics.factory';
 import designationGrid from '../designationGrid/designationGrid.component';
 import searchTrust from '../searchTrust/searchTrust.component';
 import loadMore from '../loadMore/loadMore.component';
+import { pageOf } from '../loadMore/pageOf';
 import { ministryOrder } from '../ministryOrder/ministryOrder';
 
 import template from './searchPage.tpl.html';
@@ -258,12 +259,9 @@ class SearchPageController {
       const sort = this.searchParams.type === 'ministries';
       return this.designationsService
         .ministriesList(pagePath)
-        .map((results) => (sort ? ministryOrder(results) : results))
-        .map((list) => ({
-          hits: list.slice(start, start + size),
-          found: list.length,
-          next: start + size < list.length ? start + size : null,
-        }))
+        .map((results) =>
+          pageOf(sort ? ministryOrder(results) : results, cursor, size),
+        )
         .do(null, (error) =>
           this.$log.error('Error loading ministries list', error),
         );
@@ -287,7 +285,7 @@ class SearchPageController {
   // batch is out or failed. The first batch keeps today's loading line and
   // error message; a later one shows skeletons, and its failure is handled
   // by <load-more>.
-  onList(cards, found, done, loading, failed) {
+  onList(cards, found, loading, failed) {
     if (!cards.length && loading) {
       this.results = null;
       this.loading = true;
