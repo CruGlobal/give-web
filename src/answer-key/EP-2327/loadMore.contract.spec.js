@@ -56,11 +56,18 @@ describe('EP-2327 answer key: the <load-more> contract', () => {
     for (let i = 0; i < 3; i++) {
       $rootScope.$digest();
       try {
-        $timeout.flush();
-      } catch {
-        // nothing waiting
+        $timeout.flush(250);
+      } catch (e) {
+        if (!/No deferred tasks/.test(e.message)) {
+          throw e;
+        }
       }
       await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) =>
+        window.requestAnimationFrame
+          ? window.requestAnimationFrame(() => resolve())
+          : setTimeout(resolve, 16),
+      );
     }
     $rootScope.$digest();
   };
@@ -112,6 +119,7 @@ describe('EP-2327 answer key: the <load-more> contract', () => {
       expect.objectContaining({ loading: true, failed: false, done: false }),
     );
     expect(last().cards).toEqual([]);
+    expect(last().found).toBeNull();
 
     answer.next({ hits: cards(1, 48), found: 100, next: 48 });
     answer.complete();
@@ -206,6 +214,15 @@ describe('EP-2327 answer key: the <load-more> contract', () => {
     await settle();
 
     expect(scope.loadPage).toHaveBeenLastCalledWith(null, 48);
+    expect(last()).toEqual(
+      expect.objectContaining({
+        found: null,
+        loading: true,
+        failed: false,
+        done: false,
+      }),
+    );
+    expect(last().cards).toEqual([]);
     expect(answers).toHaveLength(3);
     answers[2].next({ hits: cards(500, 2), found: 2, next: null });
     answers[2].complete();
