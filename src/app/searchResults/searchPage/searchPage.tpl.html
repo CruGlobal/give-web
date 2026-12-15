@@ -86,6 +86,23 @@
         <span ng-if="$ctrl.found === 1" translate>result</span>
         <span ng-if="$ctrl.found !== 1" translate>results</span>
       </p>
+      <!-- Featured only (EP-2237), where the count never shows. -->
+      <div
+        class="give-search__group-by"
+        role="group"
+        aria-label="{{ 'Group by' | translate }}"
+        ng-if="$ctrl.isFeatured() && $ctrl.results.length"
+      >
+        <button
+          type="button"
+          class="give-search__group-option"
+          ng-repeat="grouping in $ctrl.featuredGroupings"
+          ng-click="$ctrl.setFeaturedGroupBy(grouping.value)"
+          aria-pressed="{{ grouping.value === $ctrl.featuredGroupBy }}"
+        >
+          {{ grouping.label | translate }}
+        </button>
+      </div>
     </div>
 
     <!-- Screen readers hear these short lines as they change, never the list. -->
@@ -135,11 +152,16 @@
     >
       <!-- Labels only on All, where card types are mixed. -->
       <designation-grid
-        ng-if="$ctrl.results.length"
+        ng-if="$ctrl.results.length && !$ctrl.isFeatured()"
         cards="$ctrl.results"
         show-badges="!$ctrl.searchParams.type"
         skeleton-count="$ctrl.moreSkeletons"
       ></designation-grid>
+      <featured-groups
+        ng-if="$ctrl.results.length && $ctrl.isFeatured()"
+        cards="$ctrl.results"
+        group-by="$ctrl.featuredGroupBy"
+      ></featured-groups>
 
       <!-- Pages every list 48 at a time (EP-2327). -->
       <load-more

@@ -215,6 +215,71 @@
     font-size: 14px;
   }
 
+  // Featured tab switch (EP-2237): two pills in one rounded box. Sits right
+  // of the heading, and wraps under it on narrow screens like the count.
+  .give-search__group-by {
+    display: inline-flex;
+    align-self: center;
+    padding: 4px;
+    border: 1px solid $colorCru-border;
+    border-radius: 26px;
+    background: $colorCru-white;
+    gap: 4px;
+  }
+
+  .give-search__group-option {
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: 22px;
+    background: transparent;
+    color: $colorGrayscale-black;
+    font-size: 14px;
+    font-weight: 600;
+
+    &:hover {
+      border-color: $colorCru-gold;
+    }
+
+    &[aria-pressed='true'] {
+      border-color: $colorGrayscale-text;
+      background: $search-pill;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
+    }
+  }
+
+  // Featured groups: a heading with a line out to the right, then its grid.
+  .featured-group + .featured-group {
+    margin-top: 40px;
+  }
+
+  .featured-group__heading {
+    display: flex;
+    align-items: center;
+    margin: 0 0 24px;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    gap: 24px;
+    line-height: 1.2;
+
+    &::after {
+      height: 1px;
+      flex: 1;
+      background: $colorGrayscale-black;
+      content: '';
+    }
+
+    @media (min-width: 768px) {
+      font-size: 24px;
+    }
+  }
+
   .give-search__status {
     margin: 0 0 16px;
   }

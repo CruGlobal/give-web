@@ -6,6 +6,13 @@ import 'rxjs/add/observable/of';
 import 'rxjs/add/observable/throw';
 
 import module, { TABS, paramsFromLocation } from './searchPage.component';
+import {
+  card,
+  expectGroups,
+  groupHeadings,
+  groupsIn,
+  nameOf,
+} from '../featuredGroups/featuredGroups.fixture';
 
 const PEOPLE = [
   {
@@ -2018,6 +2025,480 @@ describe('searchPage', () => {
         'Cru Greatest Needs',
         'Athletes in Action',
       ]);
+    });
+  });
+
+  // EP-2237 Part 1, Group B of the frozen test list. Cases are numbered as in
+  // the list. The grouping rules themselves are Group A, in featuredGroups.
+  describe('featured groups', () => {
+    // SET_F: Featured with no search.
+    const SET_F = () => [
+      card('Winter Bibles', '4000001', '2026-12-03', '2026-12-01', 'Unto®'),
+      card(
+        'Fall Freshmen',
+        '4000002',
+        '2026-09-01',
+        '2026-09-01',
+        'Campus Ministry',
+      ),
+      card('Year End Match', '4000003', '2026-12-10', '2026-12-01', null),
+      card(
+        'Film Teams',
+        '4000004',
+        '2026-09-20',
+        '2026-09-01',
+        'JESUS Film Project',
+      ),
+      card('Summer Aid', '4000005', '2026-06-15', '2026-06-01', 'Unto®'),
+    ];
+    const F_BY_DATE = [
+      ['December', ['Year End Match', 'Winter Bibles']],
+      ['September', ['Film Teams', 'Fall Freshmen']],
+      ['June', ['Summer Aid']],
+    ];
+    const F_BY_MINISTRY = [
+      ['Campus Ministry', ['Fall Freshmen']],
+      ['JESUS Film Project', ['Film Teams']],
+      ['Unto®', ['Winter Bibles', 'Summer Aid']],
+      ['Other', ['Year End Match']],
+    ];
+    // SET_G: a Featured search for "easter".
+    const SET_G = () => [
+      card(
+        'Easter Outreach',
+        '5000001',
+        '2027-03-20',
+        '2027-03-01',
+        'FamilyLife',
+      ),
+      card(
+        'Easter Bibles',
+        '5000002',
+        '2027-03-25',
+        '2027-03-01',
+        'Athletes In Action',
+      ),
+      card('Easter Meals', '5000003', '2027-04-02', '2027-04-01', 'FamilyLife'),
+    ];
+    const G_BY_DATE = [
+      ['April', ['Easter Meals']],
+      ['March', ['Easter Bibles', 'Easter Outreach']],
+    ];
+    const G_BY_MINISTRY = [
+      ['Athletes In Action', ['Easter Bibles']],
+      ['FamilyLife', ['Easter Meals', 'Easter Outreach']],
+    ];
+    const person = (...args) => ({ ...card(...args), facet: 'person' });
+
+    const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const all = (root, selector) => Array.from(root.querySelectorAll(selector));
+    // Elements whose own text is exactly `text`, not wrappers around one.
+    const own = (root, text) =>
+      all(root, '*').filter(
+        (el) =>
+          norm(el.textContent) === text &&
+          !Array.from(el.children).some((c) => norm(c.textContent) === text),
+      );
+    // The one switch button with this text.
+    const switchButton = (root, text) => {
+      const found = all(root, 'button').filter(
+        (b) => norm(b.textContent) === text,
+      );
+      expect(found).toHaveLength(1);
+      return found[0];
+    };
+    const expectPressed = (root, on, off) => {
+      expect(switchButton(root, on).getAttribute('aria-pressed')).toEqual(
+        'true',
+      );
+      expect(switchButton(root, off).getAttribute('aria-pressed')).toEqual(
+        'false',
+      );
+    };
+    const expectNoSwitch = (root) => {
+      expect(own(root, 'By date')).toEqual([]);
+      expect(own(root, 'By ministry')).toEqual([]);
+    };
+    const pill = (root, label) =>
+      all(root, '[role="group"] button').find(
+        (b) => norm(b.textContent) === label,
+      );
+    const cardNames = (root) => all(root, 'designation-card').map(nameOf);
+    const resultsHeadings = (root) =>
+      all(root, 'h2')
+        .filter((h) => !h.closest('search-trust'))
+        .map((h) => norm(h.textContent));
+    const liveText = (root) =>
+      norm(root.querySelector('[aria-live]').textContent);
+    // Types a term in the search box and submits it.
+    const searchFor = (root, term) => {
+      const input = root.querySelector('form input');
+      input.value = term;
+      angular.element(input).triggerHandler('input');
+      angular.element(root.querySelector('form')).triggerHandler('submit');
+    };
+
+    // Mounts <search-page> with the given module config. Each test gets a
+    // fresh injector, the same as a page reload.
+    const featuredPage = (config = angular.noop) => {
+      const ctx = {};
+
+      beforeEach(angular.mock.module(module.name, config));
+
+      beforeEach(inject((
+        $compile,
+        $rootScope,
+        $location,
+        designationsService,
+        analyticsFactory,
+      ) => {
+        Object.assign(ctx, {
+          $compile,
+          $rootScope,
+          $location,
+          designationsService,
+        });
+        jest
+          .spyOn(designationsService, 'ministriesList')
+          .mockReturnValue(Observable.of(MINISTRIES));
+        jest
+          .spyOn(designationsService, 'productSearch')
+          .mockReturnValue(Observable.of(answer(SET_F())));
+        ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+          (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+        );
+      }));
+
+      ctx.render = (url) => {
+        ctx.$location.url(url);
+        ctx.$rootScope.$digest();
+        const element = ctx.$compile('<search-page></search-page>')(
+          ctx.$rootScope.$new(),
+        );
+        ctx.$rootScope.$digest();
+        return element[0];
+      };
+      ctx.goTo = (url) => {
+        ctx.$location.url(url);
+        ctx.$rootScope.$digest();
+      };
+      ctx.answerWith = (hits) =>
+        ctx.designationsService.productSearch.mockReturnValue(
+          Observable.of(answer(hits)),
+        );
+      ctx.search = () => ctx.designationsService.productSearch;
+      return ctx;
+    };
+
+    describe('on the page', () => {
+      const page = featuredPage();
+
+      it('B1: shows the switch on Featured with results, with "By date" pressed, in the heading row', () => {
+        const root = page.render('/search-results.html?type=featured');
+
+        expect(page.search()).toHaveBeenCalledTimes(1);
+        expect(page.search().mock.calls[0][0].type).toEqual('featured');
+        const byDate = switchButton(root, 'By date');
+        const byMinistry = switchButton(root, 'By ministry');
+        [byDate, byMinistry].forEach((button) => {
+          expect(button.tagName).toEqual('BUTTON');
+          expect(button.getAttribute('type')).toEqual('button');
+          expect(button.disabled).toBe(false);
+          expect(button.getAttribute('tabindex')).not.toEqual('-1');
+        });
+        expectPressed(root, 'By date', 'By ministry');
+        // The smallest element holding the h2 and both buttons is the
+        // heading row: no grid and no group heading in it.
+        let row = all(root, 'h2').find(
+          (h) => norm(h.textContent) === 'Featured Giving Opportunities',
+        );
+        while (row && !(row.contains(byDate) && row.contains(byMinistry))) {
+          row = row.parentElement;
+        }
+        expect(row).toBeTruthy();
+        expect(row.querySelector('designation-grid')).toBeNull();
+        expect(groupHeadings(row)).toEqual([]);
+        expectGroups(root, F_BY_DATE);
+      });
+
+      it.each([
+        ['/search-results.html', null, null],
+        [
+          '/search-results.html?type=people&q=smith',
+          [
+            person('Jane Smith', '0123456', null, null, 'Campus Ministry'),
+            person('John Smith', '0123457', null, null, 'Unto®'),
+          ],
+          ['Jane Smith', 'John Smith'],
+        ],
+        ['/search-results.html?type=people', null, null],
+        ['/search-results.html?type=ministries', null, null],
+        ['/search-results.html?type=ministries&q=cru', MINISTRIES, null],
+      ])('B2: shows no switch and no groups at %s', (url, hits, names) => {
+        if (hits) {
+          page.answerWith(hits);
+        }
+        const root = page.render(url);
+
+        expectNoSwitch(root);
+        expect(groupHeadings(root)).toEqual([]);
+        expect(all(root, 'designation-grid').length).toBeLessThanOrEqual(1);
+        if (names) {
+          expect(all(root, 'designation-grid')).toHaveLength(1);
+          expect(cardNames(root)).toEqual(names);
+        }
+      });
+
+      it.each([
+        '/search-results.html?type=featured',
+        '/search-results.html?type=featured&q=zzz',
+      ])('B3: shows no switch on Featured with no results at %s', (url) => {
+        page.answerWith([]);
+        const root = page.render(url);
+
+        expectNoSwitch(root);
+        expect(groupHeadings(root)).toEqual([]);
+        expect(all(root, 'designation-grid')).toHaveLength(0);
+        expect(resultsHeadings(root)).toEqual([
+          'Featured Giving Opportunities',
+        ]);
+        expect(liveText(root)).toContain(
+          'Your search did not find any results. Please try again.',
+        );
+      });
+
+      it('B4: shows no switch while Featured is loading', () => {
+        page.search().mockReturnValue(new Subject());
+        const root = page.render('/search-results.html?type=featured');
+
+        expectNoSwitch(root);
+        expect(groupHeadings(root)).toEqual([]);
+        expect(liveText(root)).toContain('Loading results…');
+      });
+
+      it('B4: shows no switch after Featured fails to load', () => {
+        page.search().mockReturnValue(Observable.throw(new Error('boom')));
+        const root = page.render('/search-results.html?type=featured');
+
+        expectNoSwitch(root);
+        expect(groupHeadings(root)).toEqual([]);
+        expect(liveText(root)).toContain(
+          'An error occurred while processing your search query. Please try again.',
+        );
+      });
+
+      it('B5: regroups on a click with no new request, and "By date" goes back', () => {
+        const root = page.render('/search-results.html?type=featured');
+
+        switchButton(root, 'By ministry').click();
+        expect(page.search()).toHaveBeenCalledTimes(1);
+        expect(page.designationsService.ministriesList).not.toHaveBeenCalled();
+        expectPressed(root, 'By ministry', 'By date');
+        expectGroups(root, F_BY_MINISTRY);
+
+        switchButton(root, 'By ministry').click();
+        expect(page.search()).toHaveBeenCalledTimes(1);
+        expect(page.designationsService.ministriesList).not.toHaveBeenCalled();
+        expectPressed(root, 'By ministry', 'By date');
+        expectGroups(root, F_BY_MINISTRY);
+
+        switchButton(root, 'By date').click();
+        expect(page.search()).toHaveBeenCalledTimes(1);
+        expectPressed(root, 'By date', 'By ministry');
+        expectGroups(root, F_BY_DATE);
+      });
+
+      it.each([
+        ['/search-results.html?type=featured', SET_F],
+        ['/search-results.html?type=featured&q=easter', SET_G],
+      ])('B6: leaves the address %s as it is', (url, set) => {
+        page.answerWith(set());
+        const root = page.render(url);
+
+        switchButton(root, 'By ministry').click();
+        expect(page.$location.url()).toEqual(url);
+
+        switchButton(root, 'By date').click();
+        expect(page.$location.url()).toEqual(url);
+      });
+
+      it('B7: keeps the choice after a new search from the search box', () => {
+        const root = page.render('/search-results.html?type=featured');
+        switchButton(root, 'By ministry').click();
+        page.answerWith(SET_G());
+
+        searchFor(root, 'easter');
+
+        expect(page.search().mock.lastCall[0]).toEqual(
+          expect.objectContaining({ keyword: 'easter', type: 'featured' }),
+        );
+        expectPressed(root, 'By ministry', 'By date');
+        expectGroups(root, G_BY_MINISTRY);
+      });
+
+      it('B8: keeps the choice after back or forward to another Featured address', () => {
+        page.answerWith(SET_G());
+        const root = page.render('/search-results.html?type=featured&q=easter');
+        switchButton(root, 'By ministry').click();
+        page.answerWith(SET_F());
+
+        page.goTo('/search-results.html?type=featured');
+
+        expect(page.search()).toHaveBeenCalledTimes(2);
+        expect(page.search().mock.lastCall[0].type).toEqual('featured');
+        expect(page.search().mock.lastCall[0].keyword).toBeUndefined();
+        expectPressed(root, 'By ministry', 'By date');
+        expectGroups(root, F_BY_MINISTRY);
+      });
+
+      it('B9: keeps the choice across a search with no results', () => {
+        const root = page.render('/search-results.html?type=featured');
+        switchButton(root, 'By ministry').click();
+
+        page.answerWith([]);
+        searchFor(root, 'zzz');
+        expectNoSwitch(root);
+
+        page.answerWith(SET_G());
+        searchFor(root, 'easter');
+        expectPressed(root, 'By ministry', 'By date');
+        expectGroups(root, G_BY_MINISTRY);
+      });
+
+      it.each(['Ministries', 'All Giving Opportunities', 'Missionaries'])(
+        'B10: keeps the choice after going to %s and back',
+        (label) => {
+          const root = page.render('/search-results.html?type=featured');
+          switchButton(root, 'By ministry').click();
+
+          pill(root, label).click();
+          expectNoSwitch(root);
+          expect(groupHeadings(root)).toEqual([]);
+
+          pill(root, 'Featured').click();
+          expect(page.search()).toHaveBeenCalledTimes(2);
+          expect(page.search().mock.lastCall[0].type).toEqual('featured');
+          expect(page.search().mock.lastCall[0].keyword).toBeUndefined();
+          expectPressed(root, 'By ministry', 'By date');
+          expectGroups(root, F_BY_MINISTRY);
+        },
+      );
+
+      it('B11: groups a Featured search from the address', () => {
+        page.answerWith(SET_G());
+        const root = page.render('/search-results.html?type=featured&q=easter');
+
+        expect(page.search().mock.lastCall[0]).toEqual(
+          expect.objectContaining({ keyword: 'easter', type: 'featured' }),
+        );
+        expectPressed(root, 'By date', 'By ministry');
+        expectGroups(root, G_BY_DATE);
+
+        switchButton(root, 'By ministry').click();
+        expectGroups(root, G_BY_MINISTRY);
+      });
+
+      it('B11: groups a Featured search from the search box', () => {
+        const root = page.render('/search-results.html?type=featured');
+        page.answerWith(SET_G());
+
+        searchFor(root, 'easter');
+
+        expectPressed(root, 'By date', 'By ministry');
+        expectGroups(root, G_BY_DATE);
+      });
+
+      it('B12: shows featured cards ungrouped on the All tab', () => {
+        page.answerWith([
+          person('Jane Easter', '0123456', null, null, 'Campus Ministry'),
+          card(
+            'Easter Bibles',
+            '5000002',
+            '2027-03-25',
+            '2027-03-01',
+            'Athletes In Action',
+          ),
+          {
+            ...card('Cru Greatest Needs', '0763355', null, null, null),
+            facet: 'ministry',
+          },
+          card(
+            'Easter Meals',
+            '5000003',
+            '2027-04-02',
+            '2027-04-01',
+            'FamilyLife',
+          ),
+          card('Easter No Date', '5000004', null, null, null),
+        ]);
+        const root = page.render('/search-results.html?q=easter');
+
+        expect(all(root, 'designation-grid')).toHaveLength(1);
+        expect(cardNames(root)).toEqual([
+          'Jane Easter',
+          'Easter Bibles',
+          'Cru Greatest Needs',
+          'Easter Meals',
+          'Easter No Date',
+        ]);
+        expect(groupHeadings(root)).toEqual([]);
+        expectNoSwitch(root);
+      });
+
+      it('B14: a page where "By ministry" was chosen', () => {
+        const root = page.render('/search-results.html?type=featured');
+
+        switchButton(root, 'By ministry').click();
+
+        expectPressed(root, 'By ministry', 'By date');
+      });
+
+      it('B14: starts the next page load at "By date"', () => {
+        page.answerWith(SET_G());
+        const root = page.render('/search-results.html?type=featured&q=easter');
+
+        expectPressed(root, 'By date', 'By ministry');
+        expectGroups(root, G_BY_DATE);
+      });
+    });
+
+    describe('translation', () => {
+      const asked = [];
+      // Each string angular-translate is asked for, shown with a marker as a
+      // stand-in language would be.
+      const page = featuredPage(($provide, $translateProvider) => {
+        $provide.factory('fakeLanguage', () => (id) => {
+          asked.push(id);
+          return `[xx] ${id}`;
+        });
+        $translateProvider.useMissingTranslationHandler('fakeLanguage');
+      });
+
+      afterEach(() => {
+        asked.length = 0;
+      });
+
+      it('B13: sends the switch and "Other" wording through translate', () => {
+        page.answerWith([
+          ...SET_F(),
+          card('Loose End', '4000006', null, null, null),
+        ]);
+        const root = page.render('/search-results.html?type=featured');
+        const lastGroup = () => groupsIn(root).slice(-1)[0];
+
+        switchButton(root, '[xx] By date');
+        switchButton(root, '[xx] By ministry');
+        expect(lastGroup()).toEqual(['[xx] Other', ['Loose End']]);
+
+        switchButton(root, '[xx] By ministry').click();
+        expect(lastGroup()).toEqual([
+          '[xx] Other',
+          ['Year End Match', 'Loose End'],
+        ]);
+        expect(asked).toEqual(
+          expect.arrayContaining(['By date', 'By ministry', 'Other']),
+        );
+      });
     });
   });
 });
