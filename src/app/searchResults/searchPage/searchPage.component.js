@@ -6,6 +6,7 @@ import designationsService from 'common/services/api/designations.service';
 import analyticsFactory from 'app/analytics/analytics.factory';
 import designationGrid from '../designationGrid/designationGrid.component';
 import searchTrust from '../searchTrust/searchTrust.component';
+import { ministryOrder } from '../ministryOrder/ministryOrder';
 
 import template from './searchPage.tpl.html';
 
@@ -240,7 +241,11 @@ class SearchPageController {
       this.request = this.designationsService
         .ministriesList(pagePath)
         .subscribe(
-          (results) => this.showResults(results),
+          // All keeps the AEM order until T16 sets its own.
+          (results) =>
+            this.showResults(
+              type === 'ministries' ? ministryOrder(results) : results,
+            ),
           (error) => this.showError('Error loading ministries list', error),
         );
       return;
