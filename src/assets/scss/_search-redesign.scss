@@ -418,7 +418,7 @@
     }
   }
 
-  // Placeholder cards while the first results load.
+  // Placeholder cards at the end of the grid while a Load more batch loads.
   .designation-card--skeleton .designation-card__image {
     background: $colorGrayscale-stone;
   }
@@ -528,6 +528,63 @@
       margin: 0 6px;
       color: $colorGrayscale-rock;
       content: '|';
+    }
+  }
+
+  // Load more (EP-2327), centered under the grid. It adds space only when the
+  // button, the failure line or the 10,000 line shows.
+  load-more {
+    // A box for IntersectionObserver to watch.
+    display: block;
+  }
+
+  .give-search__more {
+    text-align: center;
+  }
+
+  .give-search__more--active {
+    // 48px under the last card row. Below, the trust band's own margin (40px,
+    // 64px from 768px) plus this makes the design's 42px and 64px.
+    padding: 48px 0 2px;
+
+    @media (min-width: 768px) {
+      padding-bottom: 0;
+    }
+  }
+
+  // The Retry button is always under the failure line. The 10,000 line
+  // shows only once the button is gone.
+  .give-search__more-message {
+    margin: 0 0 16px;
+  }
+
+  .give-search__more-cap {
+    margin: 0;
+  }
+
+  // Capitals come from CSS, so the page text stays sentence case.
+  .give-search__more-button {
+    min-height: 44px;
+    padding: 12px 22px;
+    border: 0;
+    border-radius: 0;
+    background: $colorGrayscale-black;
+    color: $colorCru-gold;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
+    }
+
+    &[aria-disabled='true'] {
+      cursor: progress;
+      opacity: 0.7;
     }
   }
 
