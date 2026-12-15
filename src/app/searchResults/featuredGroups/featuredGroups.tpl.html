@@ -1,0 +1,10 @@
+<section
+  class="featured-group"
+  ng-repeat="group in $ctrl.groups track by group.key"
+>
+  <h3 class="featured-group__heading">
+    <span ng-if="group.label">{{ group.label }}</span>
+    <span ng-if="!group.label" translate>Other</span>
+  </h3>
+  <designation-grid cards="group.cards" show-badges="false"></designation-grid>
+</section>

@@ -1,9 +1,19 @@
 // Cru Greatest Needs, found by number since names can change.
 export const GREATEST_NEEDS = '0763355';
 
-// The name as it sorts: marks like ® and outer spaces don't count.
+// A name as it sorts: marks like ® and outer spaces don't count.
+function sortKey(name) {
+  return (name || '').replace(/\p{S}/gu, '').trim();
+}
+
 function sortName(card) {
-  return (card.name || '').replace(/\p{S}/gu, '').trim();
+  return sortKey(card.name);
+}
+
+// A to Z for ministry names, ignoring case, accents, outer spaces and marks
+// like ®. Shared with the Featured tab's ministry groups (EP-2237).
+export function compareNames(a, b) {
+  return sortKey(a).localeCompare(sortKey(b), 'en', { sensitivity: 'base' });
 }
 
 // 0 sorts first, 2 last.
@@ -20,11 +30,6 @@ function rank(card) {
 export function ministryOrder(cards) {
   return [...(cards || [])].sort(
     (a, b) =>
-      rank(a) - rank(b) ||
-      (rank(a) === 1
-        ? sortName(a).localeCompare(sortName(b), 'en', {
-            sensitivity: 'base',
-          })
-        : 0),
+      rank(a) - rank(b) || (rank(a) === 1 ? compareNames(a.name, b.name) : 0),
   );
 }
