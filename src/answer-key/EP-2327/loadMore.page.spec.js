@@ -40,7 +40,7 @@ const person = (n) => ({
 const ministry = (n) => ({
   ...person(n),
   facet: 'ministry',
-  name: `Ministry ${n}`,
+  name: `Ministry ${String(n).padStart(2, '0')}`,
   type: null,
   ministry: null,
   hasCoverPhoto: null,
