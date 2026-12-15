@@ -1,5 +1,5 @@
 /**
- * @jest-environment <rootDir>/src/app/searchResults/featuredGroups/timeZone.environment.js
+ * @jest-environment <rootDir>/jest/timeZone.environment.js
  * @time-zone Asia/Tokyo
  */
 import angular from 'angular';
@@ -9,7 +9,7 @@ import module from './featuredGroups.component';
 import { card, expectGroups } from './featuredGroups.fixture';
 
 // EP-2237 Part 1, frozen test list A3, for a viewer east of UTC (Tokyo). The
-// zone is set by timeZone.environment.js from the docblock above. This is the
+// zone is set by jest/timeZone.environment.js from the docblock above. This is the
 // list's optional extra: the criterion names west of UTC, the rule is any zone.
 
 describe('featuredGroups for a viewer east of UTC (Tokyo)', () => {

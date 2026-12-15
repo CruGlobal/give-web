@@ -1,5 +1,5 @@
 /**
- * @jest-environment <rootDir>/src/app/searchResults/featuredGroups/timeZone.environment.js
+ * @jest-environment <rootDir>/jest/timeZone.environment.js
  * @time-zone America/Los_Angeles
  */
 import angular from 'angular';
@@ -15,7 +15,7 @@ import {
 } from './featuredGroups.fixture';
 
 // EP-2237 Part 1, frozen test list A3, for a viewer west of UTC (Los Angeles). The
-// zone is set by timeZone.environment.js from the docblock above.
+// zone is set by jest/timeZone.environment.js from the docblock above.
 
 describe('featuredGroups for a viewer west of UTC (Los Angeles)', () => {
   let $compile, $rootScope;

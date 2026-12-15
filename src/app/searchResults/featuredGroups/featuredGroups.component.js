@@ -40,7 +40,7 @@ const GROUPINGS = {
 // The Featured tab's groups (EP-2237): by month, newest first, or by ministry
 // A to Z, with "Other" last and the newest campaign first in each group.
 // label is null for "Other". The cards are the same objects, each once.
-export function featuredGroups(cards, groupBy) {
+function featuredGroups(cards, groupBy) {
   const grouping = GROUPINGS[groupBy] || GROUPINGS.date;
   const groups = new Map();
   (cards || []).forEach((card) => {
