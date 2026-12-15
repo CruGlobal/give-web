@@ -170,6 +170,16 @@ describe('loadMore', () => {
   const live = () => root.querySelector('load-more [aria-live="polite"]');
   const keys = () => scope.list.cards.map((c) => c.key);
   const link = (key) => root.querySelector(`[data-card-key="${key}"] a[href]`);
+  // Runs the focus move, if one is waiting.
+  const flushFocus = () => {
+    try {
+      $timeout.flush();
+    } catch (e) {
+      if (!/No deferred tasks/.test(e.message)) {
+        throw e;
+      }
+    }
+  };
 
   describe('batches', () => {
     it('asks for each batch with the page-size it is given', () => {
@@ -420,6 +430,19 @@ describe('loadMore', () => {
 
       expect(document.activeElement).toBe(link('K4'));
       expect(link('K4').closest('ul')).toBe(root.querySelector('ul'));
+    });
+
+    it('moves to the last card when the last batch adds nothing new, since the button goes away', () => {
+      mount();
+      answer(0, batch(1, 48, 100, 48));
+      button().focus();
+      click();
+      answer(1, batch(1, 48, 100, null));
+      flushFocus();
+
+      expect(button()).toBeNull();
+      expect(document.activeElement).toBe(link('K48'));
+      expect(norm(live().textContent)).toEqual('');
     });
   });
 

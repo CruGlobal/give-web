@@ -11,6 +11,9 @@ const componentName = 'loadMore';
 // One batch, unless the tab sets page-size (Joanna's Dec 10 design, EP-2295).
 const PAGE_SIZE = 48;
 
+// A card with no key can't be matched to another, or found in the grid.
+const hasKey = (card) => card?.key !== null && card?.key !== undefined;
+
 // Every list on the search page shows one batch of cards, then a Load more
 // button that adds the next batch (EP-2327, contracts.md section 4). This
 // does the paging: it asks the tab's loadPage for each batch, keeps the list
@@ -137,12 +140,11 @@ class LoadMoreController {
     const { hits, found, next } = answer || {};
     const fresh = [];
     (hits || []).forEach((card) => {
-      // A card with no key can't be matched, so it is never a repeat.
-      const key = card?.key;
-      if (key === null || key === undefined) {
+      // A card with no key is never a repeat.
+      if (!hasKey(card)) {
         fresh.push(card);
-      } else if (!this.seen.has(key)) {
-        this.seen.add(key);
+      } else if (!this.seen.has(card.key)) {
+        this.seen.add(card.key);
         fresh.push(card);
       }
     });
@@ -155,9 +157,11 @@ class LoadMoreController {
     this.loading = false;
     this.failed = false;
     this.request = null;
-    if (fromClick && fresh.length) {
-      this.notes = [{ id: ++this.noteId, count: fresh.length }];
-      this.focus(fresh[0].key);
+    if (fromClick) {
+      if (fresh.length) {
+        this.notes = [{ id: ++this.noteId, count: fresh.length }];
+      }
+      this.focusAfterClick(fresh);
     }
     this.emit();
     this.watchAgain();
@@ -230,6 +234,19 @@ class LoadMoreController {
     if (this.observer && !this.done) {
       this.observer.unobserve(this.$element[0]);
       this.observer.observe(this.$element[0]);
+    }
+  }
+
+  // After a click, focus goes to the first new card. With none, it stays on
+  // the button, unless the button is going away: then the last card takes
+  // it, so it doesn't fall to the page.
+  focusAfterClick(fresh) {
+    let target = fresh[0];
+    if (!target && this.done) {
+      target = this.cards.slice().reverse().find(hasKey);
+    }
+    if (target) {
+      this.focus(target.key);
     }
   }
 
