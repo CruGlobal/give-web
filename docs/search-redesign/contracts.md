@@ -81,13 +81,14 @@ A card with a missing or unknown `facet` shows no label, the `desig-src` thumbna
 <designation-grid
   cards="$ctrl.cards"            <!-- Card[] -->
   show-badges="false"            <!-- true on All only -->
-  skeleton-count="0">            <!-- > 0 shows that many skeleton cards (first load) -->
+  skeleton-count="0">            <!-- > 0 shows that many skeleton cards after the cards (first load, or a Load more batch) -->
 </designation-grid>
 ```
 
 - The grid shows 1 per row under 768px (the phone card), 2 per row from 768px to 1049px and 4 per row from 1050px, with one height per row and buttons pinned to the bottom.
 - The phone card is horizontal: a 4:3 image on the left, then the label, the name, and one line (missionary: "ministry | #number"; others: "#number"). No buttons and no summary. The whole card links to `path`.
 - Featured grouping (by month or ministry) is the Featured tab's job. It renders one grid per group.
+- Each card's list item carries `data-card-key="{{ card.key }}"`. Load more uses it to move focus to the first new card (section 4).
 - The card has no outputs. It handles Give and the link itself.
 
 ## 3. Search service (owner: Tam, T11)
