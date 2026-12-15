@@ -205,6 +205,24 @@ describe('loadMore', () => {
       );
     });
 
+    it.each([
+      ['missing', ''],
+      ['0', 'page-size="0"'],
+      ['not a number', `page-size="'abc'"`],
+    ])('asks for 48 per batch when page-size is %s', (_, attrs) => {
+      mount({ attrs });
+      expect(requests[0]).toEqual(
+        expect.objectContaining({ cursor: null, size: 48 }),
+      );
+
+      answer(0, batch(1, 48, 100, 48));
+      click();
+
+      expect(requests[1]).toEqual(
+        expect.objectContaining({ cursor: 48, size: 48 }),
+      );
+    });
+
     it('loads once on start, not again for the first reset-key', () => {
       mount();
       $rootScope.$digest();
@@ -327,6 +345,16 @@ describe('loadMore', () => {
       answer(1, batch(49, 1, 49, null));
 
       expect(norm(live().textContent)).toEqual('Se cargó 1 resultado más');
+    });
+
+    it('translates the Retry label too', () => {
+      mount();
+      $translate.use('es');
+      answer(0, batch(1, 48, 100, 48));
+      click();
+      fail(1);
+
+      expect(norm(button().textContent)).toEqual('Procesar de nuevo');
     });
 
     it('clears the failure while a Retry is out, so a second failure is announced again', () => {
