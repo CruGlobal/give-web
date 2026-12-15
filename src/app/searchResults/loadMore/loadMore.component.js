@@ -1,5 +1,6 @@
 import angular from 'angular';
 import { Observable } from 'rxjs/Observable';
+import 'rxjs/add/observable/defer';
 import 'rxjs/add/observable/from';
 
 import commonModule from 'common/common.module';
@@ -108,8 +109,12 @@ class LoadMoreController {
   }
 
   // One batch from the tab. Observable.from takes an Observable or a Promise.
+  // defer turns a throw, or anything else loadPage returns, into a failed
+  // batch, so the list never stays loading.
   load(cursor) {
-    return Observable.from(this.loadPage({ cursor, size: this.size() }));
+    return Observable.defer(() =>
+      Observable.from(this.loadPage({ cursor, size: this.size() })),
+    );
   }
 
   // Wraps an answer handler: run it in a digest (a Promise answers outside

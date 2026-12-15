@@ -125,17 +125,25 @@ describe('loadMore', () => {
   };
 
   // Mounts <load-more> next to a grid that draws what it reports. Every batch
-  // it asks for waits until the test answers it.
-  const mount = ({ attrs = 'page-size="48"', grid = ONE_GRID } = {}) => {
+  // it asks for waits until the test answers it, unless the test passes its
+  // own loadPage.
+  const mount = ({
+    attrs = 'page-size="48"',
+    grid = ONE_GRID,
+    loadPage,
+  } = {}) => {
     requests = [];
     scope = $rootScope.$new();
     scope.resetKey = 1;
     scope.changes = [];
-    scope.loadPage = jest.fn((cursor, size) => {
-      const answer = new Subject();
-      requests.push({ cursor, size, answer });
-      return answer;
-    });
+    scope.loadPage = jest.fn(
+      loadPage ||
+        ((cursor, size) => {
+          const answer = new Subject();
+          requests.push({ cursor, size, answer });
+          return answer;
+        }),
+    );
     scope.onList = (list, found, done, loading, failed) => {
       scope.list = { cards: list, found, done, loading, failed };
       scope.changes.push(scope.list);
@@ -333,6 +341,38 @@ describe('loadMore', () => {
       expect(failure()).toBeTruthy();
       expect(failure()).not.toBe(firstFailure);
       expect(norm(button().textContent)).toEqual('Retry');
+    });
+
+    it('fails the first batch, like any failed request, when load-page returns neither an Observable nor a Promise', () => {
+      mount({ loadPage: () => undefined });
+
+      expect(scope.list).toEqual({
+        cards: [],
+        found: null,
+        done: false,
+        loading: false,
+        failed: true,
+      });
+      expect(norm(loadMore().textContent)).toEqual('');
+    });
+
+    it('fails a later batch, with Retry for the same cursor, when load-page throws', () => {
+      mount();
+      answer(0, batch(1, 48, 100, 48));
+      scope.loadPage.mockImplementationOnce(() => {
+        throw new Error('down');
+      });
+      click();
+
+      expect(scope.list.loading).toBe(false);
+      expect(scope.list.failed).toBe(true);
+      expect(norm(live().textContent)).toEqual(
+        "We couldn't load more results.",
+      );
+      expect(norm(button().textContent)).toEqual('Retry');
+
+      click();
+      expect(requests[1].cursor).toEqual(48);
     });
   });
 
