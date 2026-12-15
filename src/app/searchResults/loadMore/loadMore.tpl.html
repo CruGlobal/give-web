@@ -17,7 +17,7 @@
     <!-- A new line for every batch, so the same count twice is still read. -->
     <span class="sr-only" ng-repeat="note in $ctrl.notes track by note.id">
       <span ng-if="note.count === 1"
-        >{{ '1 more result loaded' | translate }}</span
+        >{{ 'ONE_MORE_RESULT_LOADED' | translate }}</span
       >
       <span ng-if="note.count > 1"
         >{{ 'MORE_RESULTS_LOADED' | translate: { count: note.count } }}</span

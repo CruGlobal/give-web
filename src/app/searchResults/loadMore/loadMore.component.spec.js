@@ -43,15 +43,16 @@ const TWO_GRIDS = `
   </ul>`;
 
 describe('loadMore', () => {
-  let $compile, $rootScope, $timeout;
+  let $compile, $rootScope, $timeout, $translate;
   let scope, root, requests, observers, savedObserver;
 
   beforeEach(angular.mock.module(module.name));
 
-  beforeEach(inject((_$compile_, _$rootScope_, _$timeout_) => {
+  beforeEach(inject((_$compile_, _$rootScope_, _$timeout_, _$translate_) => {
     $compile = _$compile_;
     $rootScope = _$rootScope_;
     $timeout = _$timeout_;
+    $translate = _$translate_;
   }));
 
   beforeEach(() => {
@@ -316,6 +317,16 @@ describe('loadMore', () => {
       expect(requests).toHaveLength(3);
       expect(norm(live().textContent)).toEqual('48 more results loaded');
       expect(secondLine).not.toBe(firstLine);
+    });
+
+    it('translates the line for one card too', () => {
+      mount();
+      $translate.use('es');
+      answer(0, batch(1, 48, 49, 48));
+      click();
+      answer(1, batch(49, 1, 49, null));
+
+      expect(norm(live().textContent)).toEqual('Se cargó 1 resultado más');
     });
 
     it('clears the failure while a Retry is out, so a second failure is announced again', () => {
