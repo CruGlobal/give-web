@@ -237,11 +237,12 @@ class LoadMoreController {
     }
   }
 
-  // After a click, focus goes to the first new card. With none, it stays on
-  // the button, unless the button is going away: then the last card takes
-  // it, so it doesn't fall to the page.
+  // After a click, focus goes to the first new card with a key (one with no
+  // key can't be found in the grid). With none, it stays on the button,
+  // unless the button is going away: then the last card takes it, so it
+  // doesn't fall to the page.
   focusAfterClick(fresh) {
-    let target = fresh[0];
+    let target = fresh.find(hasKey);
     if (!target && this.done) {
       target = this.cards.slice().reverse().find(hasKey);
     }

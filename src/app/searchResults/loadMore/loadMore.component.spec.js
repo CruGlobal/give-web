@@ -444,6 +444,33 @@ describe('loadMore', () => {
       expect(document.activeElement).toBe(link('K48'));
       expect(norm(live().textContent)).toEqual('');
     });
+
+    it('skips a new card with no key and moves to the first new card that has one', () => {
+      mount();
+      answer(0, batch(1, 48, 100, 48));
+      button().focus();
+      click();
+      answer(1, { hits: [{ name: 'No key' }, card(49)], found: 100, next: 96 });
+      flushFocus();
+
+      expect(document.activeElement).toBe(link('K49'));
+    });
+
+    it('moves to the last card with a key when the last batch adds only cards with none', () => {
+      mount();
+      answer(0, batch(1, 48, 50, 48));
+      button().focus();
+      click();
+      answer(1, {
+        hits: [{ name: 'No key 1' }, { name: 'No key 2' }],
+        found: 50,
+        next: null,
+      });
+      flushFocus();
+
+      expect(button()).toBeNull();
+      expect(document.activeElement).toBe(link('K48'));
+    });
   });
 
   describe('$onDestroy', () => {
