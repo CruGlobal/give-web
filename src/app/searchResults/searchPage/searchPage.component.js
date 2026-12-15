@@ -6,6 +6,7 @@ import designationsService from 'common/services/api/designations.service';
 import analyticsFactory from 'app/analytics/analytics.factory';
 import designationGrid from '../designationGrid/designationGrid.component';
 import searchTrust from '../searchTrust/searchTrust.component';
+import featuredGroups from '../featuredGroups/featuredGroups.component';
 import { ministryOrder } from '../ministryOrder/ministryOrder';
 
 import template from './searchPage.tpl.html';
@@ -51,6 +52,12 @@ export const TABS = [
   },
 ];
 const TYPES = ['people', 'ministries', 'featured'];
+
+// The Featured tab's switch (EP-2237), By date first.
+export const FEATURED_GROUPINGS = [
+  { value: 'date', label: 'By date' },
+  { value: 'ministry', label: 'By ministry' },
+];
 
 // A query value as a trimmed string, or undefined. Repeated params
 // (?q=a&q=b) use the first one; bare params (?q) count as empty.
@@ -100,6 +107,9 @@ class SearchPageController {
     this.analyticsFactory = analyticsFactory;
 
     this.tabs = TABS;
+    this.featuredGroupings = FEATURED_GROUPINGS;
+    // Kept until the page reloads, across searches and tab changes, as today.
+    this.featuredGroupBy = FEATURED_GROUPINGS[0].value;
     this.searchParams = {};
     this.term = '';
     // The page this is mounted on. Back and forward only apply while the
@@ -155,6 +165,17 @@ class SearchPageController {
       return false;
     }
     return !this.loading && !this.searchError && this.found >= 1;
+  }
+
+  // The Featured tab groups its cards, so it shows the switch and the groups
+  // in place of the single grid.
+  isFeatured() {
+    return this.searchParams.type === 'featured';
+  }
+
+  // Regroups what is already loaded. No new request.
+  setFeaturedGroupBy(value) {
+    this.featuredGroupBy = value;
   }
 
   // Search box submit: search the typed term on the current tab.
@@ -291,6 +312,7 @@ export default angular
     designationsService.name,
     analyticsFactory.name,
     designationGrid.name,
+    featuredGroups.name,
     searchTrust.name,
   ])
   .component(componentName, {
