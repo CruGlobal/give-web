@@ -14,7 +14,8 @@ import {
 } from './featuredGroups.fixture';
 
 // EP-2237 Part 1, Group A of the frozen test list. Cases are numbered as in
-// the list. A3 (time zones) runs in its own files with a forced zone.
+// the list. A3 (time zones) runs in featuredGroups.westOfUtc.spec.js; the zone
+// for every run is set in jest.config.js.
 
 const all = (root, selector) => Array.from(root.querySelectorAll(selector));
 const headingTexts = (root) =>

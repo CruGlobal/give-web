@@ -1,7 +1,3 @@
-/**
- * @jest-environment <rootDir>/jest/timeZone.environment.js
- * @time-zone America/Los_Angeles
- */
 import angular from 'angular';
 import 'angular-mocks';
 
@@ -14,10 +10,10 @@ import {
   PROD_BY_DATE,
 } from './featuredGroups.fixture';
 
-// EP-2237 Part 1, frozen test list A3, for a viewer west of UTC (Los Angeles). The
-// zone is set by jest/timeZone.environment.js from the docblock above.
+// EP-2237 Part 1, frozen test list A3, for a viewer west of UTC. jest.config.js
+// sets the whole test run to US Eastern before any worker starts.
 
-describe('featuredGroups for a viewer west of UTC (Los Angeles)', () => {
+describe('featuredGroups for a viewer west of UTC', () => {
   let $compile, $rootScope;
 
   beforeEach(angular.mock.module(module.name));
@@ -38,13 +34,15 @@ describe('featuredGroups for a viewer west of UTC (Los Angeles)', () => {
     return element[0];
   };
 
-  // Fails if the zone was not forced, so the test can't pass by accident in UTC.
-  const expectZoneForced = () => {
-    expect(new Date('2026-12-01T00:00:00Z').getDate()).toBe(30);
+  // Fails unless the run is west of UTC (midnight UTC on Dec 1 is still
+  // Nov 30 here), so the test can't pass by accident in UTC.
+  const expectWestOfUtc = () => {
+    const midnightUtc = new Date('2026-12-01T00:00:00Z');
+    expect([midnightUtc.getMonth(), midnightUtc.getDate()]).toEqual([10, 30]);
   };
 
   it('A3: shows the month a startMonth names, whatever the time zone', () => {
-    expectZoneForced();
+    expectWestOfUtc();
 
     const root = render(
       [
@@ -64,7 +62,7 @@ describe('featuredGroups for a viewer west of UTC (Los Angeles)', () => {
   });
 
   it('A3 (with A16): groups the production list by date the same way', () => {
-    expectZoneForced();
+    expectWestOfUtc();
 
     const root = render(prodCards(), 'date');
 

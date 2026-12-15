@@ -1,3 +1,9 @@
+// One time zone for every test run, set before any worker starts, so tests
+// that depend on the viewer's zone (EP-2237's month headings) get the same
+// result on every machine and in CI. US Eastern, west of UTC. Changing TZ
+// inside a running worker instead crashed later test files.
+process.env.TZ = 'America/New_York';
+
 module.exports = {
   collectCoverageFrom: ['src/**/*.js', 'src/**/*.{ts,tsx}', '!**/*.fixture.js'],
   restoreMocks: true,
