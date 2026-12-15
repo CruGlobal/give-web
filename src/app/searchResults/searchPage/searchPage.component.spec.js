@@ -702,6 +702,174 @@ describe('searchPage', () => {
         expect($ctrl.loading).toBe(false);
         expect($ctrl.searchError).toBe(true);
       });
+
+      it('drops the old cards and shows the loading line while a new list loads', () => {
+        $ctrl.results = PEOPLE;
+        $ctrl.loading = false;
+        $ctrl.onList([], null, false, true, false);
+
+        expect($ctrl.results).toBeNull();
+        expect($ctrl.loading).toBe(true);
+      });
+
+      it('shows 4 skeleton cards while a later batch loads, then none', () => {
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, false, true, false);
+
+        expect($ctrl.moreSkeletons).toEqual(4);
+        expect($ctrl.results).toEqual(PEOPLE);
+        // The page's own loading line is for the first batch only.
+        expect($ctrl.loading).toBe(false);
+
+        $ctrl.onList(PEOPLE.concat(MINISTRIES), 120, false, false, false);
+        expect($ctrl.moreSkeletons).toEqual(0);
+      });
+
+      it('keeps the cards and shows no page error when a later batch fails', () => {
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, false, false, true);
+
+        expect($ctrl.results).toEqual(PEOPLE);
+        expect($ctrl.found).toEqual(120);
+        expect($ctrl.searchError).toBe(false);
+        expect($ctrl.moreSkeletons).toEqual(0);
+      });
+
+      it('keeps the count for searches only', () => {
+        $ctrl.listMode = 'ministries';
+        $ctrl.onList(MINISTRIES, 60, false, false, false);
+        expect($ctrl.found).toBeNull();
+
+        $ctrl.listMode = 'search';
+        $ctrl.onList(PEOPLE, 120, false, false, false);
+        expect($ctrl.found).toEqual(120);
+      });
+    });
+
+    describe('listMode', () => {
+      it.each([
+        ['the Missionaries intro', noQuery('people'), null],
+        [
+          'a Missionaries search',
+          { ...noQuery('people'), keyword: 'smith' },
+          'search',
+        ],
+        [
+          'an old name link',
+          { ...noQuery('people'), last_name: 'Smith' },
+          'search',
+        ],
+        ['All with no search', noQuery(undefined), 'ministries'],
+        ['Ministries with no search', noQuery('ministries'), 'ministries'],
+        [
+          'a Ministries search',
+          { ...noQuery('ministries'), keyword: 'cru' },
+          'search',
+        ],
+        ['Featured with no search', noQuery('featured'), 'search'],
+        [
+          'an All search',
+          { ...noQuery(undefined), keyword: 'smith' },
+          'search',
+        ],
+      ])('is right for %s', (_, params, mode) => {
+        $ctrl.setParams(params);
+        $ctrl.runSearch();
+
+        expect($ctrl.listMode).toEqual(mode);
+        expect($ctrl.loading).toBe(mode !== null);
+      });
+    });
+
+    describe('loadPage', () => {
+      const take = (observable) => {
+        let value;
+        observable.subscribe((v) => (value = v));
+        return value;
+      };
+
+      it('hands the ministries list out one batch at a time', () => {
+        const list = [1, 2, 3, 4, 5].map((n) => ({ ...MINISTRIES[0], key: n }));
+        designationsService.ministriesList.mockReturnValue(Observable.of(list));
+        $ctrl.setParams(noQuery('ministries'));
+        $ctrl.runSearch();
+
+        expect(take($ctrl.loadPage(null, 2))).toEqual({
+          hits: list.slice(0, 2),
+          found: 5,
+          next: 2,
+        });
+        expect(take($ctrl.loadPage(2, 2))).toEqual({
+          hits: list.slice(2, 4),
+          found: 5,
+          next: 4,
+        });
+        expect(take($ctrl.loadPage(4, 2))).toEqual({
+          hits: list.slice(4),
+          found: 5,
+          next: null,
+        });
+        expect(designationsService.ministriesList).toHaveBeenCalledWith(
+          '/search-results',
+        );
+        expect(designationsService.productSearch).not.toHaveBeenCalled();
+      });
+
+      it('asks productSearch from the cursor, with the batch size', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'smith' });
+        $ctrl.runSearch();
+        take($ctrl.loadPage(96, 48));
+
+        expect(designationsService.productSearch).toHaveBeenCalledWith({
+          ...noQuery('people'),
+          keyword: 'smith',
+          start: 96,
+          size: 48,
+        });
+      });
+
+      it('sends the page path for ministry hits on Ministries searches', () => {
+        $ctrl.setParams({ ...noQuery('ministries'), keyword: 'cru' });
+        $ctrl.runSearch();
+        take($ctrl.loadPage(48, 48));
+
+        expect(designationsService.productSearch).toHaveBeenCalledWith({
+          ...noQuery('ministries'),
+          keyword: 'cru',
+          pagePath: '/search-results',
+          start: 48,
+          size: 48,
+        });
+      });
+
+      it('sends the search event for the first batch only', () => {
+        const params = { ...noQuery('people'), keyword: 'smith' };
+        $ctrl.setParams(params);
+        $ctrl.runSearch();
+        take($ctrl.loadPage(null, 48));
+        take($ctrl.loadPage(48, 48));
+
+        expect(analyticsFactory.search).toHaveBeenCalledTimes(1);
+        expect(analyticsFactory.search).toHaveBeenCalledWith(
+          params,
+          answer(PEOPLE),
+        );
+      });
+
+      it('logs a later batch that fails and leaves the page error alone', () => {
+        designationsService.productSearch.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'smith' });
+        $ctrl.runSearch();
+        $ctrl.loadPage(48, 48).subscribe(
+          () => {},
+          () => {},
+        );
+
+        expect($log.error.logs[0][0]).toEqual('Error loading search results');
+        expect($ctrl.searchError).toBe(false);
+      });
     });
 
     describe('requests', () => {
@@ -799,6 +967,14 @@ describe('searchPage', () => {
       expect(liveText()).toContain(
         'An error occurred while processing your search query. Please try again.',
       );
+    });
+
+    it('has no <load-more> and asks for nothing on the Missionaries intro', () => {
+      render('/search-results.html?type=people');
+
+      expect(element[0].querySelector('load-more')).toBeNull();
+      expect(designationsService.productSearch).not.toHaveBeenCalled();
+      expect(designationsService.ministriesList).not.toHaveBeenCalled();
     });
   });
 
