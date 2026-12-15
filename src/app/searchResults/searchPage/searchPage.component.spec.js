@@ -1539,4 +1539,274 @@ describe('searchPage', () => {
       );
     });
   });
+
+  // EP-2236 Part 1, Group B of the frozen test list. Cases are numbered as in
+  // the list. Cru Greatest Needs is found by number, written here as a literal.
+  describe('ministries order', () => {
+    const ministry = (name, designationNumber) => ({
+      name,
+      designationNumber,
+      facet: 'ministry',
+    });
+    const cgn = () => ministry('Cru Greatest Needs', '0763355');
+    const names = (cards) => cards.map((c) => c.name);
+    const numbers = (cards) => cards.map((c) => c.designationNumber);
+
+    // L1 in the list, in AEM order.
+    const makeL1 = () => [
+      ministry(' Unto®', '0901952'),
+      ministry('her.BIBLE', '0967201'),
+      cgn(),
+      ministry('Athletes in Action', '2863856'),
+      ministry('Global Ministries Greatest Needs', '0703618'),
+      ministry(' Jesus Film Project', '2592320'),
+    ];
+    const L1_NAMES = [
+      ' Unto®',
+      'her.BIBLE',
+      'Cru Greatest Needs',
+      'Athletes in Action',
+      'Global Ministries Greatest Needs',
+      ' Jesus Film Project',
+    ];
+    // L1 as the Ministries tab shows it.
+    const L1_SORTED = [
+      'Cru Greatest Needs',
+      'Athletes in Action',
+      'Global Ministries Greatest Needs',
+      'her.BIBLE',
+      ' Jesus Film Project',
+      ' Unto®',
+    ];
+
+    let $ctrl, $location, $rootScope, designationsService, analyticsFactory;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$componentController_,
+      _$location_,
+      _$rootScope_,
+      _designationsService_,
+      _analyticsFactory_,
+    ) => {
+      $location = _$location_;
+      $rootScope = _$rootScope_;
+      designationsService = _designationsService_;
+      analyticsFactory = _analyticsFactory_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(answer(PEOPLE)));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+
+      $location.url('/search-results.html');
+      $rootScope.$digest();
+
+      $ctrl = _$componentController_(module.name, {
+        $scope: $rootScope.$new(),
+      });
+    }));
+
+    const goTo = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+    };
+
+    it('B1: shows Cru Greatest Needs first and the rest A to Z on Ministries with no search', () => {
+      const list = makeL1();
+      designationsService.ministriesList.mockReturnValue(Observable.of(list));
+
+      $ctrl.setParams(noQuery('ministries'));
+      $ctrl.runSearch();
+
+      expect(names($ctrl.results)).toEqual(L1_SORTED);
+      expect($ctrl.results).toHaveLength(6);
+      $ctrl.results.forEach((card) => expect(list).toContain(card));
+      expect(designationsService.ministriesList).toHaveBeenCalledTimes(1);
+      expect(designationsService.ministriesList).toHaveBeenCalledWith(
+        '/search-results',
+      );
+      expect(designationsService.productSearch).not.toHaveBeenCalled();
+      expect($ctrl.loading).toBe(false);
+      expect($ctrl.searchError).toBe(false);
+      expect($ctrl.found).toBeNull();
+    });
+
+    it.each([
+      [
+        'page load',
+        () => {
+          goTo('/search-results.html?type=ministries');
+          $ctrl.$onInit();
+        },
+      ],
+      [
+        'a tab click from All',
+        () => {
+          $ctrl.$onInit();
+          $ctrl.selectTab('ministries');
+        },
+      ],
+      [
+        'the back button after a search',
+        () => {
+          goTo('/search-results.html?type=ministries&q=cru');
+          $ctrl.$onInit();
+          goTo('/search-results.html?type=ministries');
+        },
+      ],
+    ])('B2: keeps the order when Ministries is reached by %s', (_, reach) => {
+      designationsService.ministriesList.mockReturnValue(
+        Observable.of(makeL1()),
+      );
+
+      reach();
+
+      expect(names($ctrl.results)).toEqual(L1_SORTED);
+    });
+
+    it('B3: shows every ministry in order when there are more than 48', () => {
+      // '50' down to '01'
+      const twoDigits = Array.from({ length: 50 }, (_, i) =>
+        String(50 - i).padStart(2, '0'),
+      );
+      const list = [
+        ...twoDigits.map((n) => ministry(`Ministry ${n}`, `50000${n}`)),
+        cgn(),
+      ];
+      designationsService.ministriesList.mockReturnValue(Observable.of(list));
+
+      $ctrl.setParams(noQuery('ministries'));
+      $ctrl.runSearch();
+
+      expect($ctrl.results).toHaveLength(51);
+      expect(names($ctrl.results)).toEqual([
+        'Cru Greatest Needs',
+        ...[...twoDigits].reverse().map((n) => `Ministry ${n}`),
+      ]);
+    });
+
+    it('B4: sorts A to Z with no 0763355 and puts a ministry with no name last', () => {
+      designationsService.ministriesList.mockReturnValue(
+        Observable.of([
+          ministry('Sightline', '2579585'),
+          ministry(null, '3000001'),
+          ministry(' Unto®', '0901952'),
+          ministry('Athletes in Action', '2863856'),
+        ]),
+      );
+
+      $ctrl.setParams(noQuery('ministries'));
+      $ctrl.runSearch();
+
+      expect(numbers($ctrl.results)).toEqual([
+        '2863856',
+        '2579585',
+        '0901952',
+        '3000001',
+      ]);
+    });
+
+    it.each([
+      [
+        'a search on the tab',
+        () => {
+          $ctrl.setParams({ ...noQuery('ministries'), keyword: 'cru' });
+          $ctrl.runSearch();
+        },
+      ],
+      [
+        'page load',
+        () => {
+          goTo('/search-results.html?type=ministries&q=cru');
+          $ctrl.$onInit();
+        },
+      ],
+    ])(
+      'B5: keeps the search order on Ministries with a search, reached by %s',
+      (_, reach) => {
+        const hits = [
+          ministry(' Unto®', '0901952'),
+          ministry('Athletes in Action', '2863856'),
+          cgn(),
+          ministry('her.BIBLE', '0967201'),
+        ];
+        designationsService.productSearch.mockReturnValue(
+          Observable.of(answer(hits)),
+        );
+
+        reach();
+
+        expect(names($ctrl.results)).toEqual([
+          ' Unto®',
+          'Athletes in Action',
+          'Cru Greatest Needs',
+          'her.BIBLE',
+        ]);
+        hits.forEach((hit, i) => expect($ctrl.results[i]).toBe(hit));
+        expect($ctrl.found).toEqual(4);
+        expect(designationsService.ministriesList).not.toHaveBeenCalled();
+      },
+    );
+
+    it('B6: keeps AEM order on All with no search', () => {
+      designationsService.ministriesList.mockReturnValue(
+        Observable.of(makeL1()),
+      );
+
+      $ctrl.setParams(noQuery(undefined));
+      $ctrl.runSearch();
+
+      expect(names($ctrl.results)).toEqual(L1_NAMES);
+    });
+
+    it('B7: keeps AEM order on All after Ministries, with the same list object', () => {
+      const list = makeL1();
+      const saved = [...list];
+      designationsService.ministriesList.mockReturnValue(Observable.of(list));
+
+      $ctrl.setParams(noQuery('ministries'));
+      $ctrl.runSearch();
+      expect(names($ctrl.results)).toEqual(L1_SORTED);
+
+      $ctrl.selectTab(undefined);
+      expect(names($ctrl.results)).toEqual(L1_NAMES);
+
+      expect(list).toHaveLength(saved.length);
+      saved.forEach((card, i) => expect(list[i]).toBe(card));
+    });
+
+    it('B8: keeps the search order on All with a search', () => {
+      designationsService.productSearch.mockReturnValue(
+        Observable.of(
+          answer([
+            ministry(' Jesus Film Project', '2592320'),
+            {
+              name: 'John and Jane Smith',
+              designationNumber: '0123456',
+              facet: 'person',
+            },
+            cgn(),
+            ministry('Athletes in Action', '2863856'),
+          ]),
+        ),
+      );
+
+      $ctrl.setParams({ ...noQuery(undefined), keyword: 'cru' });
+      $ctrl.runSearch();
+
+      expect(names($ctrl.results)).toEqual([
+        ' Jesus Film Project',
+        'John and Jane Smith',
+        'Cru Greatest Needs',
+        'Athletes in Action',
+      ]);
+    });
+  });
 });
