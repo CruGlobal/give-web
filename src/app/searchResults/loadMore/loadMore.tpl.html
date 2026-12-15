@@ -1,0 +1,41 @@
+<!-- Nothing shows until the list has more than one batch. The live region is
+     then in the page before any text goes into it, so screen readers hear
+     each change. -->
+<div
+  class="give-search__more"
+  ng-if="$ctrl.paged"
+  ng-class="{ 'give-search__more--active': $ctrl.hasParts() }"
+>
+  <div class="give-search__more-status" aria-live="polite">
+    <p class="give-search__more-message" ng-if="$ctrl.showFailure()">
+      {{ "We couldn't load more results." | translate }}
+    </p>
+    <!-- prettier-ignore -->
+    <p class="give-search__more-cap" ng-if="$ctrl.showCap()">
+      {{ 'Showing the first 10,000 results. Try a more exact search.' | translate }}
+    </p>
+    <!-- A new line for every batch, so the same count twice is still read. -->
+    <span class="sr-only" ng-repeat="note in $ctrl.notes track by note.id">
+      <span ng-if="note.count === 1"
+        >{{ '1 more result loaded' | translate }}</span
+      >
+      <span ng-if="note.count > 1"
+        >{{ 'MORE_RESULTS_LOADED' | translate: { count: note.count } }}</span
+      >
+    </span>
+  </div>
+
+  <!-- One button for both labels, so focus stays on it after a failure.
+       aria-disabled, not disabled, while a batch loads, so focus is kept.
+       Capitals come from CSS, so the page text stays sentence case. -->
+  <button
+    type="button"
+    class="give-search__more-button"
+    ng-if="$ctrl.showButton()"
+    ng-click="$ctrl.more()"
+    aria-disabled="{{ $ctrl.loading ? 'true' : 'false' }}"
+  >
+    <span ng-if="!$ctrl.failed">{{ 'Load more' | translate }}</span>
+    <span ng-if="$ctrl.failed">{{ 'Retry' | translate }}</span>
+  </button>
+</div>

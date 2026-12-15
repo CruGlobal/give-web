@@ -513,6 +513,7 @@ export const appConfig = /* @ngInject */ function (
     SESSION_MISMATCH_RELOAD_AGAIN: 'Then reload the page and log in again.',
     SESSION_MISMATCH_CONTACT:
       'Still stuck? Email <a href="mailto:techhelp@cru.org">techhelp@cru.org</a> - we\'re happy to help!',
+    MORE_RESULTS_LOADED: '{{count}} more results loaded',
   });
 
   $translateProvider.translations('es', {
@@ -849,6 +850,7 @@ export const appConfig = /* @ngInject */ function (
       'Luego vuelva a cargar la página e inicie sesión de nuevo.',
     SESSION_MISMATCH_CONTACT:
       '¿Aún tiene problemas? Escríbanos a <a href="mailto:techhelp@cru.org">techhelp@cru.org</a>; ¡con gusto le ayudaremos!',
+    MORE_RESULTS_LOADED: 'Se cargaron {{count}} resultados más',
   });
   $translateProvider.preferredLanguage('en');
 };
