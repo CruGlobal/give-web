@@ -70,9 +70,6 @@ export const TABS = [
   },
 ];
 const TYPES = ['people', 'ministries', 'featured'];
-// Skeleton cards while the first batch of a list loads: two rows on the
-// widest grid (EP-2323).
-const FIRST_SKELETONS = 8;
 // Skeleton cards at the end of the grid while a Load more batch loads: one
 // row on the widest grid.
 const MORE_SKELETONS = 4;
@@ -125,6 +122,7 @@ class SearchPageController {
   /* @ngInject */
   constructor(
     $scope,
+    $element,
     $location,
     $log,
     $document,
@@ -133,6 +131,7 @@ class SearchPageController {
     analyticsFactory,
   ) {
     this.$scope = $scope;
+    this.$element = $element;
     this.$location = $location;
     this.$log = $log;
     this.$document = $document;
@@ -151,7 +150,6 @@ class SearchPageController {
     this.searchedTerm = '';
     // The first load's skeleton grid has no cards, only placeholders.
     this.noCards = [];
-    this.firstSkeletons = FIRST_SKELETONS;
     // The page this is mounted on. Back and forward only apply while the
     // address stays on it, and the ministries list is read for it.
     this.pagePath = $location.path();
@@ -272,7 +270,7 @@ class SearchPageController {
   // search box to try again (Joanna's prototype).
   browse() {
     this.selectTab(this.searchParams.type);
-    this.focusLater(() => this.$document[0].getElementById('give-search-term'));
+    this.focusLater(() => this.find('#give-search-term'));
   }
 
   // The error screen's Retry button: ask for the same list again. Focus goes
@@ -280,9 +278,7 @@ class SearchPageController {
   retry() {
     this.startList();
     this.retrying = true;
-    this.focusLater(() =>
-      this.$document[0].querySelector('.give-search__heading'),
-    );
+    this.focusLater(() => this.find('.give-search__heading'));
   }
 
   // The retried list failed again, so the heading that took focus is gone.
@@ -292,16 +288,21 @@ class SearchPageController {
       const page = this.$document[0];
       const active = page.activeElement;
       return !active || active === page.body
-        ? page.querySelector('.give-search__state-button')
+        ? this.find('.give-search__state-button')
         : null;
     });
   }
 
-  // Moves focus once the change is drawn. `find` runs then, so it sees the
-  // new page.
-  focusLater(find) {
+  // The first match inside this page only, never elsewhere on the AEM page.
+  find(selector) {
+    return this.$element[0].querySelector(selector);
+  }
+
+  // Moves focus once the change is drawn. `target` runs then, so it sees
+  // the new page.
+  focusLater(target) {
     this.$timeout.cancel(this.focusTimer);
-    this.focusTimer = this.$timeout(() => find()?.focus(), 0, false);
+    this.focusTimer = this.$timeout(() => target()?.focus(), 0, false);
   }
 
   // Keep the tab and term in the address, so back, forward and shared links

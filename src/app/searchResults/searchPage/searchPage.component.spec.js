@@ -160,6 +160,7 @@ describe('searchPage', () => {
 
   describe('controller', () => {
     let $ctrl,
+      host,
       $location,
       $rootScope,
       $log,
@@ -201,8 +202,11 @@ describe('searchPage', () => {
       $location.url('/search-results.html');
       $rootScope.$digest();
 
+      host = document.createElement('div');
+      document.body.appendChild(host);
       $ctrl = _$componentController_(module.name, {
         $scope: $rootScope.$new(),
+        $element: angular.element(host),
       });
     }));
 
@@ -212,15 +216,18 @@ describe('searchPage', () => {
     };
 
     // The controller has no template here, so focus tests put the element
-    // it looks for in the page (EP-2323).
-    const focusTargets = [];
-    const inPage = (el) => {
-      document.body.appendChild(el);
-      focusTargets.push(el);
+    // it looks for in its own element (EP-2323).
+    const inPage = (el) => host.appendChild(el);
+    // The same id or class elsewhere on the AEM page, before the search page.
+    const elsewhere = [];
+    const outsidePage = (el) => {
+      document.body.insertBefore(el, host);
+      elsewhere.push(el);
       return el;
     };
     afterEach(() => {
-      focusTargets.splice(0).forEach((el) => el.remove());
+      host.remove();
+      elsewhere.splice(0).forEach((el) => el.remove());
     });
     const searchBox = () => {
       const box = document.createElement('input');
@@ -783,6 +790,18 @@ describe('searchPage', () => {
         $timeout.flush();
         expect(document.activeElement).toBe(box);
       });
+
+      it('looks for the search box only inside the search page', () => {
+        outsidePage(document.createElement('input')).id = 'give-search-term';
+        const box = searchBox();
+        goTo('/search-results.html?type=people&q=zzz');
+        $ctrl.$onInit();
+
+        $ctrl.browse();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(box);
+      });
     });
 
     // The error screen's Retry button (EP-2323).
@@ -872,6 +891,34 @@ describe('searchPage', () => {
         $timeout.flush();
 
         expect(focused).toEqual(['heading']);
+      });
+
+      it('looks for the results heading only inside the search page', () => {
+        const other = outsidePage(document.createElement('h2'));
+        other.className = 'give-search__heading';
+        other.tabIndex = -1;
+        const heading = resultsHeading();
+        failFirst('/search-results.html?type=people&q=smith');
+
+        $ctrl.retry();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(heading);
+      });
+    });
+
+    describe('refocusRetry', () => {
+      it('looks for the Retry button only inside the search page', () => {
+        outsidePage(document.createElement('button')).className =
+          'give-search__state-button';
+        const retryButton = inPage(document.createElement('button'));
+        retryButton.className = 'give-search__state-button';
+        document.activeElement.blur();
+
+        $ctrl.refocusRetry();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(retryButton);
       });
     });
 
@@ -1726,6 +1773,7 @@ describe('searchPage', () => {
         $rootScope.$digest();
         const ctrl = _$componentController_(module.name, {
           $scope: $rootScope.$new(),
+          $element: angular.element('<div></div>'),
         });
         ctrl.$onInit();
         loadFirstBatch(ctrl);
@@ -2449,6 +2497,7 @@ describe('searchPage', () => {
         $rootScope.$digest();
         const ctrl = _$componentController_(module.name, {
           $scope: $rootScope.$new(),
+          $element: angular.element('<div></div>'),
         });
         ctrl.$onInit();
         loadFirstBatch(ctrl);
@@ -2616,6 +2665,7 @@ describe('searchPage', () => {
 
       $ctrl = _$componentController_(module.name, {
         $scope: $rootScope.$new(),
+        $element: angular.element('<div></div>'),
       });
     }));
 

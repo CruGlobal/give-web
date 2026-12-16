@@ -198,12 +198,12 @@
       class="give-search__found"
       aria-busy="{{ $ctrl.loading ? 'true' : 'false' }}"
     >
-      <!-- First load: gray cards in the grid until the first batch comes
-           (EP-2323). -->
+      <!-- First load: 8 gray cards, two rows on the widest grid, until the
+           first batch comes (EP-2323). -->
       <designation-grid
         ng-if="$ctrl.loading"
         cards="$ctrl.noCards"
-        skeleton-count="$ctrl.firstSkeletons"
+        skeleton-count="8"
       ></designation-grid>
       <!-- Labels only on All, where card types are mixed. -->
       <designation-grid
