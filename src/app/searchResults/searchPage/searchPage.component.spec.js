@@ -55,7 +55,7 @@ const loadFirstBatch = (ctrl) => {
 
 describe('searchPage', () => {
   describe('TABS', () => {
-    it('lists the four tabs in the design order with their address type and header words', () => {
+    it('lists the four tabs in the design order with their address type, header words and No results words', () => {
       expect(TABS).toEqual([
         {
           type: undefined,
@@ -64,6 +64,9 @@ describe('searchPage', () => {
           title: 'Search Giving Opportunities',
           hint: 'Search by missionary, ministry, or designation number',
           heading: 'All Giving Opportunities',
+          none: 'No giving opportunities found',
+          tip: 'Check the spelling or try a different name or designation number.',
+          browse: 'Browse giving opportunities',
         },
         {
           type: 'people',
@@ -72,6 +75,9 @@ describe('searchPage', () => {
           title: 'Give to Missionaries',
           hint: 'Search missionaries by first or last name',
           heading: 'Missionaries',
+          none: 'No missionaries found',
+          tip: 'Check the spelling or try searching by first or last name only.',
+          browse: 'Browse missionaries',
         },
         {
           type: 'ministries',
@@ -80,6 +86,9 @@ describe('searchPage', () => {
           title: 'Give to Ministries',
           hint: 'Search ministries',
           heading: 'Ministries',
+          none: 'No ministries found',
+          tip: 'Check the spelling or try a shorter ministry name.',
+          browse: 'Browse ministries',
         },
         {
           type: 'featured',
@@ -88,6 +97,9 @@ describe('searchPage', () => {
           title: 'Give to Featured Opportunities',
           hint: 'Search featured giving opportunities',
           heading: 'Featured Giving Opportunities',
+          none: 'No featured opportunities found',
+          tip: 'Check the spelling or try a different search term.',
+          browse: 'Browse featured opportunities',
         },
       ]);
     });
@@ -148,9 +160,12 @@ describe('searchPage', () => {
 
   describe('controller', () => {
     let $ctrl,
+      host,
       $location,
       $rootScope,
       $log,
+      $timeout,
+      $verifyNoPendingTasks,
       designationsService,
       analyticsFactory;
 
@@ -161,12 +176,16 @@ describe('searchPage', () => {
       _$location_,
       _$rootScope_,
       _$log_,
+      _$timeout_,
+      _$verifyNoPendingTasks_,
       _designationsService_,
       _analyticsFactory_,
     ) => {
       $location = _$location_;
       $rootScope = _$rootScope_;
       $log = _$log_;
+      $timeout = _$timeout_;
+      $verifyNoPendingTasks = _$verifyNoPendingTasks_;
       designationsService = _designationsService_;
       analyticsFactory = _analyticsFactory_;
 
@@ -183,14 +202,43 @@ describe('searchPage', () => {
       $location.url('/search-results.html');
       $rootScope.$digest();
 
+      host = document.createElement('div');
+      document.body.appendChild(host);
       $ctrl = _$componentController_(module.name, {
         $scope: $rootScope.$new(),
+        $element: angular.element(host),
       });
     }));
 
     const goTo = (url) => {
       $location.url(url);
       $rootScope.$digest();
+    };
+
+    // The controller has no template here, so focus tests put the element
+    // it looks for in its own element (EP-2323).
+    const inPage = (el) => host.appendChild(el);
+    // The same id or class elsewhere on the AEM page, before the search page.
+    const elsewhere = [];
+    const outsidePage = (el) => {
+      document.body.insertBefore(el, host);
+      elsewhere.push(el);
+      return el;
+    };
+    afterEach(() => {
+      host.remove();
+      elsewhere.splice(0).forEach((el) => el.remove());
+    });
+    const searchBox = () => {
+      const box = document.createElement('input');
+      box.id = 'give-search-term';
+      return inPage(box);
+    };
+    const resultsHeading = () => {
+      const heading = document.createElement('h2');
+      heading.className = 'give-search__heading';
+      heading.tabIndex = -1;
+      return inPage(heading);
     };
 
     it('starts with no search', () => {
@@ -297,6 +345,54 @@ describe('searchPage', () => {
       });
     });
 
+    // The term the No results line names (EP-2323): what was searched, not
+    // what is in the box now.
+    describe('searchedTerm', () => {
+      it('starts empty', () => {
+        expect($ctrl.searchedTerm).toEqual('');
+      });
+
+      it('is the keyword the list was searched with', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'jane' });
+
+        expect($ctrl.searchedTerm).toEqual('jane');
+      });
+
+      it("is an old link's first and last name joined by a space", () => {
+        $ctrl.setParams({
+          ...noQuery('people'),
+          first_name: 'John',
+          last_name: 'Smith',
+        });
+
+        expect($ctrl.searchedTerm).toEqual('John Smith');
+      });
+
+      it('stays put while the visitor types in the box', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'zzz' });
+        $ctrl.term = 'something else';
+
+        expect($ctrl.searchedTerm).toEqual('zzz');
+      });
+
+      it('follows the next search from the box, trimmed', () => {
+        jest.spyOn($ctrl, 'runSearch').mockImplementation(() => {});
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'zzz' });
+        $ctrl.term = '  jane ';
+        $ctrl.submitSearch();
+
+        expect($ctrl.searchedTerm).toEqual('jane');
+      });
+
+      it('empties on a tab click', () => {
+        jest.spyOn($ctrl, 'runSearch').mockImplementation(() => {});
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'zzz' });
+        $ctrl.selectTab('ministries');
+
+        expect($ctrl.searchedTerm).toEqual('');
+      });
+    });
+
     describe('isCurrent', () => {
       it('matches the tab with the current type, All included', () => {
         $ctrl.setParams(noQuery(undefined));
@@ -345,6 +441,145 @@ describe('searchPage', () => {
       ])('is true on Missionaries with a %s', (_, params) => {
         $ctrl.setParams({ ...noQuery('people'), ...params });
         expect($ctrl.showHeading()).toBe(true);
+      });
+
+      // EP-2323: the No results and error screens bring their own heading.
+      const searches = [
+        ['an All search', { keyword: 'zzz' }],
+        ['a Missionaries search', { keyword: 'zzz', type: 'people' }],
+        ['an old name link', { last_name: 'Zzz', type: 'people' }],
+        ['a Ministries search', { keyword: 'zzz', type: 'ministries' }],
+        ['a Featured search', { keyword: 'zzz', type: 'featured' }],
+        ['All with no search', {}],
+        ['Ministries with no search', { type: 'ministries' }],
+        ['Featured with no search', { type: 'featured' }],
+      ];
+
+      it.each(searches)(
+        'is false when %s answers with no cards',
+        (_, params) => {
+          $ctrl.setParams({ ...noQuery(undefined), ...params });
+          $ctrl.loading = false;
+          $ctrl.searchError = false;
+          $ctrl.results = [];
+
+          expect($ctrl.showHeading()).toBe(false);
+        },
+      );
+
+      it.each(searches)('is false when %s fails', (_, params) => {
+        $ctrl.setParams({ ...noQuery(undefined), ...params });
+        $ctrl.loading = false;
+        $ctrl.searchError = true;
+        $ctrl.results = null;
+
+        expect($ctrl.showHeading()).toBe(false);
+      });
+
+      it.each(searches)(
+        'is true while the first batch of %s loads, and once it has cards',
+        (_, params) => {
+          $ctrl.setParams({ ...noQuery(undefined), ...params });
+          $ctrl.loading = true;
+          $ctrl.searchError = false;
+          $ctrl.results = null;
+          expect($ctrl.showHeading()).toBe(true);
+
+          $ctrl.loading = false;
+          $ctrl.results = PEOPLE;
+          expect($ctrl.showHeading()).toBe(true);
+        },
+      );
+    });
+
+    describe('isEmpty', () => {
+      // The state once a list has answered: not loading, no error.
+      const answered = (results) => {
+        $ctrl.loading = false;
+        $ctrl.searchError = false;
+        $ctrl.results = results;
+      };
+
+      it('is true once a list answers with no cards', () => {
+        answered([]);
+        expect($ctrl.isEmpty()).toBe(true);
+      });
+
+      it('is false once a list answers with cards', () => {
+        answered(PEOPLE);
+        expect($ctrl.isEmpty()).toBe(false);
+      });
+
+      it.each([
+        [
+          'before any answer',
+          () => {
+            $ctrl.results = null;
+          },
+        ],
+        [
+          'while a list loads',
+          () => {
+            $ctrl.loading = true;
+          },
+        ],
+        [
+          'after an error',
+          () => {
+            $ctrl.searchError = true;
+          },
+        ],
+      ])('is false %s', (_, change) => {
+        answered([]);
+        change();
+        expect($ctrl.isEmpty()).toBe(false);
+      });
+
+      it('is true after a search finds nothing, and false on the Missionaries intro', () => {
+        designationsService.productSearch.mockReturnValue(
+          Observable.of(answer([])),
+        );
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'zzz' });
+        $ctrl.runSearch();
+        loadFirstBatch($ctrl);
+        expect($ctrl.isEmpty()).toBe(true);
+
+        $ctrl.setParams(noQuery('people'));
+        $ctrl.runSearch();
+        expect($ctrl.isEmpty()).toBe(false);
+      });
+    });
+
+    describe('showScreen', () => {
+      const answered = (results, searchError = false) => {
+        $ctrl.loading = false;
+        $ctrl.searchError = searchError;
+        $ctrl.results = results;
+      };
+
+      it('is true on the No results screen', () => {
+        answered([]);
+        expect($ctrl.showScreen()).toBe(true);
+      });
+
+      it('is true on the error screen', () => {
+        answered(null, true);
+        expect($ctrl.showScreen()).toBe(true);
+      });
+
+      it.each([
+        ['before any answer', () => answered(null)],
+        ['with cards', () => answered(PEOPLE)],
+        [
+          'while a list loads',
+          () => {
+            answered(null);
+            $ctrl.loading = true;
+          },
+        ],
+      ])('is false %s', (_, setUp) => {
+        setUp();
+        expect($ctrl.showScreen()).toBe(false);
       });
     });
 
@@ -481,6 +716,252 @@ describe('searchPage', () => {
 
         expect($ctrl.updateLocation).not.toHaveBeenCalled();
         expect($ctrl.runSearch).not.toHaveBeenCalled();
+      });
+    });
+
+    // The No results screen's Browse button (EP-2323).
+    describe('browse', () => {
+      it.each([
+        ['All', '/search-results.html?q=zzz', undefined, {}, 'ministries'],
+        [
+          'Ministries',
+          '/search-results.html?type=ministries&q=zzz',
+          'ministries',
+          { type: 'ministries' },
+          'ministries',
+        ],
+        [
+          'Featured',
+          '/search-results.html?type=featured&q=zzz',
+          'featured',
+          { type: 'featured' },
+          'search',
+        ],
+        [
+          'Missionaries',
+          '/search-results.html?type=people&q=zzz',
+          'people',
+          { type: 'people' },
+          null,
+        ],
+      ])(
+        'on %s clears the search, keeps the tab, drops q and starts the normal list once',
+        (_, url, type, address, mode) => {
+          goTo(url);
+          $ctrl.$onInit();
+          const key = $ctrl.resetKey;
+
+          $ctrl.browse();
+          $rootScope.$digest();
+
+          expect($ctrl.searchParams).toEqual(noQuery(type));
+          expect($ctrl.tab).toBe(TABS.find((tab) => tab.type === type));
+          expect($ctrl.term).toEqual('');
+          expect($ctrl.searchedTerm).toEqual('');
+          expect($location.search()).toEqual(address);
+          expect($ctrl.listMode).toEqual(mode);
+          expect($ctrl.loading).toBe(mode !== null);
+          expect($ctrl.resetKey).toEqual(key + 1);
+        },
+      );
+
+      it('drops an old name link and shows the Missionaries intro', () => {
+        goTo('/search-results.html?fName=John&lName=Smith');
+        $ctrl.$onInit();
+
+        $ctrl.browse();
+        $rootScope.$digest();
+
+        expect($location.search()).toEqual({ type: 'people' });
+        expect($ctrl.searchParams).toEqual(noQuery('people'));
+        expect($ctrl.listMode).toBeNull();
+        expect($ctrl.loading).toBe(false);
+      });
+
+      it('moves focus to the search box once the page is drawn', () => {
+        const box = searchBox();
+        goTo('/search-results.html?type=people&q=zzz');
+        $ctrl.$onInit();
+
+        $ctrl.browse();
+        $rootScope.$digest();
+        expect(document.activeElement).not.toBe(box);
+
+        $timeout.flush();
+        expect(document.activeElement).toBe(box);
+      });
+
+      it('looks for the search box only inside the search page', () => {
+        outsidePage(document.createElement('input')).id = 'give-search-term';
+        const box = searchBox();
+        goTo('/search-results.html?type=people&q=zzz');
+        $ctrl.$onInit();
+
+        $ctrl.browse();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(box);
+      });
+    });
+
+    // The error screen's Retry button (EP-2323).
+    describe('retry', () => {
+      // Loads the page at the address with a first batch that fails.
+      const failFirst = (url, service = 'productSearch') => {
+        designationsService[service].mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        goTo(url);
+        $ctrl.$onInit();
+        loadFirstBatch($ctrl);
+        expect($ctrl.searchError).toBe(true);
+        designationsService[service].mockReturnValue(new Subject());
+      };
+
+      it('asks for the same search again, with the same params and address, and shows loading', () => {
+        failFirst('/search-results.html?type=people&q=smith');
+        const key = $ctrl.resetKey;
+        // Typing in the box does not change what Retry asks for.
+        $ctrl.term = 'typed later';
+
+        $ctrl.retry();
+        $rootScope.$digest();
+        loadFirstBatch($ctrl);
+
+        const calls = designationsService.productSearch.mock.calls;
+        expect(calls).toHaveLength(2);
+        expect(calls[1]).toEqual(calls[0]);
+        expect(calls[1][0].keyword).toEqual('smith');
+        expect($ctrl.resetKey).toEqual(key + 1);
+        expect($ctrl.searchError).toBe(false);
+        expect($ctrl.results).toBeNull();
+        expect($ctrl.loading).toBe(true);
+        expect($ctrl.searchedTerm).toEqual('smith');
+        expect($location.url()).toEqual(
+          '/search-results.html?type=people&q=smith',
+        );
+      });
+
+      it('asks for the ministries list again after it fails', () => {
+        failFirst('/search-results.html?type=ministries', 'ministriesList');
+
+        $ctrl.retry();
+        loadFirstBatch($ctrl);
+
+        const calls = designationsService.ministriesList.mock.calls;
+        expect(calls).toHaveLength(2);
+        expect(calls[1]).toEqual(calls[0]);
+        expect(designationsService.productSearch).not.toHaveBeenCalled();
+        expect($ctrl.listMode).toEqual('ministries');
+        expect($ctrl.loading).toBe(true);
+      });
+
+      it('sends no second search filter event', () => {
+        failFirst('/search-results.html?type=people&q=smith');
+        expect(analyticsFactory.setEvent).toHaveBeenCalledTimes(1);
+
+        $ctrl.retry();
+        loadFirstBatch($ctrl);
+
+        expect(analyticsFactory.setEvent).toHaveBeenCalledTimes(1);
+      });
+
+      it('moves focus to the results heading once the page is drawn', () => {
+        const heading = resultsHeading();
+        failFirst('/search-results.html?type=people&q=smith');
+
+        $ctrl.retry();
+        $rootScope.$digest();
+        expect(document.activeElement).not.toBe(heading);
+
+        $timeout.flush();
+        expect(document.activeElement).toBe(heading);
+      });
+
+      it('drops an earlier focus move that has not run yet', () => {
+        const focused = [];
+        searchBox().addEventListener('focus', () => focused.push('box'));
+        resultsHeading().addEventListener('focus', () =>
+          focused.push('heading'),
+        );
+        failFirst('/search-results.html?type=people&q=smith');
+
+        $ctrl.browse();
+        $ctrl.retry();
+        $timeout.flush();
+
+        expect(focused).toEqual(['heading']);
+      });
+
+      it('looks for the results heading only inside the search page', () => {
+        const other = outsidePage(document.createElement('h2'));
+        other.className = 'give-search__heading';
+        other.tabIndex = -1;
+        const heading = resultsHeading();
+        failFirst('/search-results.html?type=people&q=smith');
+
+        $ctrl.retry();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(heading);
+      });
+    });
+
+    describe('refocusRetry', () => {
+      it('looks for the Retry button only inside the search page', () => {
+        outsidePage(document.createElement('button')).className =
+          'give-search__state-button';
+        const retryButton = inPage(document.createElement('button'));
+        retryButton.className = 'give-search__state-button';
+        document.activeElement.blur();
+
+        $ctrl.refocusRetry();
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(retryButton);
+      });
+    });
+
+    // runSearch is a new search; startList only starts the list over, as
+    // Retry does (EP-2323).
+    describe('startList', () => {
+      it('starts the list over without a search filter event', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'jane' });
+        $ctrl.searchError = true;
+        $ctrl.results = PEOPLE;
+
+        $ctrl.startList();
+
+        expect($ctrl.listMode).toEqual('search');
+        expect($ctrl.loading).toBe(true);
+        expect($ctrl.searchError).toBe(false);
+        expect($ctrl.results).toBeNull();
+        expect($ctrl.resetKey).toEqual(1);
+        expect(analyticsFactory.setEvent).not.toHaveBeenCalled();
+      });
+
+      it('is started once by runSearch, which adds one search filter event', () => {
+        $ctrl.setParams({ ...noQuery('people'), keyword: 'jane' });
+
+        $ctrl.runSearch();
+
+        expect($ctrl.resetKey).toEqual(1);
+        expect(analyticsFactory.setEvent).toHaveBeenCalledTimes(1);
+        expect(analyticsFactory.setEvent).toHaveBeenCalledWith('search filter');
+      });
+    });
+
+    describe('$onDestroy', () => {
+      it('cancels a focus move that has not run yet', () => {
+        const box = searchBox();
+        goTo('/search-results.html?type=people&q=zzz');
+        $ctrl.$onInit();
+        $ctrl.browse();
+
+        $ctrl.$onDestroy();
+
+        expect(() => $verifyNoPendingTasks('$timeout')).not.toThrow();
+        expect(document.activeElement).not.toBe(box);
       });
     });
 
@@ -703,7 +1184,7 @@ describe('searchPage', () => {
         expect($ctrl.searchError).toBe(true);
       });
 
-      it('drops the old cards and shows the loading line while a new list loads', () => {
+      it('drops the old cards and shows the first-load skeletons while a new list loads', () => {
         $ctrl.results = PEOPLE;
         $ctrl.loading = false;
         $ctrl.onList([], null, true, false);
@@ -942,30 +1423,41 @@ describe('searchPage', () => {
       );
     });
 
-    it('announces loading, then no results', () => {
+    it('announces loading, then no results (EP-2323)', () => {
       const pending = new Subject();
       designationsService.productSearch.mockReturnValue(pending);
       render('/search-results.html?q=zzzz');
 
       expect(liveRegions()).toHaveLength(1);
-      expect(liveText()).toMatch(/loading/i);
+      expect(liveText()).toEqual('Loading results…');
+      // Read, not shown: the skeleton cards show it.
+      const loading = liveRegions()[0].querySelector('p');
+      expect(loading.classList.contains('sr-only')).toBe(true);
 
       $rootScope.$apply(() => pending.next(answer([])));
 
-      expect(liveText()).toContain(
-        'Your search did not find any results. Please try again.',
+      expect(liveRegions()).toHaveLength(1);
+      expect(liveText()).toEqual(
+        'No giving opportunities found No results for “zzzz.” Check the spelling or try a different name or designation number.',
       );
+      expect(liveRegions()[0].querySelector('a, button')).toBeNull();
+      expect(element[0].textContent).not.toContain(
+        'Your search did not find any results.',
+      );
+      expect(element[0].textContent).not.toContain('1-888-278-7233');
     });
 
-    it('announces a failed search', () => {
+    it('announces a failed search (EP-2323 stand-in words)', () => {
       designationsService.productSearch.mockReturnValue(
         Observable.throw(new Error('boom')),
       );
       render('/search-results.html?q=smith');
 
       expect(liveRegions()).toHaveLength(1);
-      expect(liveText()).toContain(
-        'An error occurred while processing your search query. Please try again.',
+      expect(liveText()).toEqual("We couldn't load results Please try again.");
+      expect(liveRegions()[0].querySelector('a, button')).toBeNull();
+      expect(element[0].textContent).not.toContain(
+        'An error occurred while processing your search query.',
       );
     });
 
@@ -1281,6 +1773,7 @@ describe('searchPage', () => {
         $rootScope.$digest();
         const ctrl = _$componentController_(module.name, {
           $scope: $rootScope.$new(),
+          $element: angular.element('<div></div>'),
         });
         ctrl.$onInit();
         loadFirstBatch(ctrl);
@@ -1505,25 +1998,30 @@ describe('searchPage', () => {
       ).toBeNull();
     });
 
-    it('C11.10 keeps the loading text and shows no cards or placeholders while loading', () => {
+    it('C11.10 reads the loading text and shows 8 hidden skeleton cards and no real cards while loading (EP-2323)', () => {
       designationsService.productSearch.mockReturnValue(new Subject());
       render('/search-results.html?q=smith');
 
-      expect(liveText()).toMatch(/loading/i);
+      expect(liveText()).toEqual('Loading results…');
       expect(all('designation-card')).toHaveLength(0);
-      expect(all('designation-grid li')).toHaveLength(0);
+      const skeletons = all('designation-grid li');
+      expect(skeletons).toHaveLength(8);
+      skeletons.forEach((li) =>
+        expect(li.getAttribute('aria-hidden')).toEqual('true'),
+      );
     });
 
-    it('C11.11 shows the no results message and no cards', () => {
+    it('C11.11 shows the No results screen and no cards (EP-2323)', () => {
       designationsService.productSearch.mockReturnValue(
         Observable.of(answer([])),
       );
       render('/search-results.html?q=zzzz');
 
-      expect(liveText()).toContain(
-        'Your search did not find any results. Please try again.',
+      expect(liveText()).toEqual(
+        'No giving opportunities found No results for “zzzz.” Check the spelling or try a different name or designation number.',
       );
       expect(all('designation-card')).toHaveLength(0);
+      expect(all('designation-grid li')).toHaveLength(0);
     });
 
     it('C11.12 shows the Missionaries intro with no cards and no requests', () => {
@@ -1537,16 +2035,15 @@ describe('searchPage', () => {
       expect(designationsService.ministriesList).not.toHaveBeenCalled();
     });
 
-    it('C11.13 shows the error message and no cards', () => {
+    it('C11.13 shows the error screen and no cards (EP-2323)', () => {
       designationsService.productSearch.mockReturnValue(
         Observable.throw(new Error('boom')),
       );
       render('/search-results.html?q=smith');
 
-      expect(liveText()).toContain(
-        'An error occurred while processing your search query. Please try again.',
-      );
+      expect(liveText()).toEqual("We couldn't load results Please try again.");
       expect(all('designation-card')).toHaveLength(0);
+      expect(all('designation-grid li')).toHaveLength(0);
     });
 
     it('C11.14 sends exactly one details event per Learn more click', () => {
@@ -1609,6 +2106,365 @@ describe('searchPage', () => {
     });
   });
 
+  // EP-2323: the first-load skeletons, the No results and error screens,
+  // and where Browse and Retry put focus.
+  describe('loading, no results and error states', () => {
+    let $compile,
+      $rootScope,
+      $location,
+      $timeout,
+      designationsService,
+      analyticsFactory,
+      scope,
+      element;
+
+    beforeEach(angular.mock.module(module.name));
+
+    beforeEach(inject((
+      _$compile_,
+      _$rootScope_,
+      _$location_,
+      _$timeout_,
+      _designationsService_,
+      _analyticsFactory_,
+    ) => {
+      $compile = _$compile_;
+      $rootScope = _$rootScope_;
+      $location = _$location_;
+      $timeout = _$timeout_;
+      designationsService = _designationsService_;
+      analyticsFactory = _analyticsFactory_;
+
+      jest
+        .spyOn(designationsService, 'ministriesList')
+        .mockReturnValue(Observable.of(MINISTRIES));
+      jest
+        .spyOn(designationsService, 'productSearch')
+        .mockReturnValue(Observable.of(answer([])));
+      ['pageLoaded', 'search', 'setEvent', 'productViewDetailsEvent'].forEach(
+        (m) => jest.spyOn(analyticsFactory, m).mockImplementation(() => {}),
+      );
+    }));
+
+    afterEach(() => {
+      scope.$destroy();
+      element.remove();
+    });
+
+    const norm = (text) => (text || '').replace(/\s+/g, ' ').trim();
+    const all = (selector) => Array.from(element[0].querySelectorAll(selector));
+    const one = (selector) => element[0].querySelector(selector);
+    // In the document, so focus works.
+    const render = (url) => {
+      $location.url(url);
+      $rootScope.$digest();
+      scope = $rootScope.$new();
+      element = $compile('<search-page></search-page>')(scope);
+      document.body.appendChild(element[0]);
+      $rootScope.$digest();
+    };
+    const live = () => one('[aria-live]');
+    const liveText = () => norm(live().textContent);
+    const resultsHeadings = () =>
+      all('h2')
+        .filter((h) => !h.closest('search-trust'))
+        .map((h) => norm(h.textContent));
+    const buttonNamed = (name) =>
+      all('button').find((b) => norm(b.textContent) === name);
+    const skeletons = () =>
+      all('designation-grid li').filter(
+        (li) => !li.querySelector('designation-card'),
+      );
+    const filterEvents = () =>
+      analyticsFactory.setEvent.mock.calls.filter(
+        ([name]) => name === 'search filter',
+      ).length;
+
+    describe('first load', () => {
+      it.each([
+        ['an All search', '/search-results.html?q=smith', 'search'],
+        ['the Ministries list', '/search-results.html?type=ministries', 'list'],
+        ['the Featured list', '/search-results.html?type=featured', 'search'],
+      ])(
+        'shows 8 skeleton cards for %s, hidden from screen readers, in the busy area, under the heading line',
+        (_, url, source) => {
+          const service =
+            source === 'list'
+              ? designationsService.ministriesList
+              : designationsService.productSearch;
+          service.mockReturnValue(new Subject());
+          render(url);
+
+          expect(skeletons()).toHaveLength(8);
+          expect(all('designation-card')).toHaveLength(0);
+          skeletons().forEach((li) => {
+            expect(li.getAttribute('aria-hidden')).toEqual('true');
+            expect(li.closest('[aria-live]')).toBeNull();
+          });
+          expect(
+            skeletons()[0].closest('[aria-busy]').getAttribute('aria-busy'),
+          ).toEqual('true');
+          expect(resultsHeadings()).toHaveLength(1);
+          expect(liveText()).toEqual('Loading results…');
+        },
+      );
+
+      it('removes the skeletons once the first batch arrives', () => {
+        const pending = new Subject();
+        designationsService.productSearch.mockReturnValue(pending);
+        render('/search-results.html?q=smith');
+        expect(skeletons()).toHaveLength(8);
+
+        $rootScope.$apply(() => {
+          pending.next(answer(PEOPLE));
+          pending.complete();
+        });
+
+        expect(skeletons()).toHaveLength(0);
+        expect(all('designation-card')).toHaveLength(1);
+        expect(liveText()).toEqual('');
+        expect(one('[aria-busy]').getAttribute('aria-busy')).toEqual('false');
+      });
+    });
+
+    describe('No results', () => {
+      it('shows the badge, hidden and outside the live region, with the heading and line in it and Browse outside it', () => {
+        render('/search-results.html?type=ministries&q=zzz');
+
+        expect(resultsHeadings()).toEqual(['No ministries found']);
+        expect(liveText()).toEqual(
+          'No ministries found No results for “zzz.” Check the spelling or try a shorter ministry name.',
+        );
+        const badge = one('svg.give-search__badge');
+        expect(badge.getAttribute('aria-hidden')).toEqual('true');
+        expect(badge.closest('[aria-live]')).toBeNull();
+        const browse = buttonNamed('Browse ministries');
+        expect(browse.getAttribute('type')).toEqual('button');
+        expect(browse.closest('[aria-live]')).toBeNull();
+        expect(all('[aria-live]')).toHaveLength(1);
+      });
+
+      it('keeps the searched term in the line while the visitor types in the box', () => {
+        render('/search-results.html?type=people&q=zzz');
+
+        const input = one('#give-search-term');
+        input.value = 'something else';
+        angular.element(input).triggerHandler('input');
+
+        expect(liveText()).toEqual(
+          'No missionaries found No results for “zzz.” Check the spelling or try searching by first or last name only.',
+        );
+      });
+
+      it("names an old link's first and last name", () => {
+        render('/search-results.html?fName=John&lName=Smith');
+
+        expect(liveText()).toContain('No results for “John Smith.”');
+      });
+
+      it.each([
+        ['All', '/search-results.html', 'No giving opportunities found'],
+        [
+          'Ministries',
+          '/search-results.html?type=ministries',
+          'No ministries found',
+        ],
+      ])(
+        'shows only the heading for the %s list with no search',
+        (_, url, heading) => {
+          designationsService.ministriesList.mockReturnValue(Observable.of([]));
+          render(url);
+
+          expect(resultsHeadings()).toEqual([heading]);
+          expect(liveText()).toEqual(heading);
+          expect(one('svg.give-search__badge')).not.toBeNull();
+          expect(
+            all('button').filter((b) => /^browse/i.test(norm(b.textContent))),
+          ).toHaveLength(0);
+        },
+      );
+
+      it('Browse moves focus to the search box once the page is drawn', () => {
+        render('/search-results.html?type=ministries&q=zzz');
+
+        buttonNamed('Browse ministries').click();
+        const box = one('#give-search-term');
+        expect(document.activeElement).not.toBe(box);
+
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(box);
+        expect(box.value).toEqual('');
+        expect($location.search()).toEqual({ type: 'ministries' });
+        expect(resultsHeadings()).toEqual(['Ministries']);
+        expect(all('designation-card')).toHaveLength(MINISTRIES.length);
+      });
+    });
+
+    describe('space around the screens', () => {
+      const screenOn = () =>
+        one('.give-search').classList.contains('give-search--screen');
+
+      it('drops the space around the No results screen', () => {
+        render('/search-results.html?type=people&q=zzz');
+        expect(screenOn()).toBe(true);
+      });
+
+      it('drops the space around the error screen', () => {
+        designationsService.productSearch.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        render('/search-results.html?type=people&q=smith');
+        expect(screenOn()).toBe(true);
+      });
+
+      it('keeps it while loading, with cards and on the Missionaries intro', () => {
+        const pending = new Subject();
+        designationsService.productSearch.mockReturnValue(pending);
+        render('/search-results.html?type=people&q=smith');
+        expect(screenOn()).toBe(false);
+
+        $rootScope.$apply(() => {
+          pending.next(answer(PEOPLE));
+          pending.complete();
+        });
+        expect(screenOn()).toBe(false);
+
+        buttonNamed('Missionaries').click();
+        expect(screenOn()).toBe(false);
+      });
+    });
+
+    describe('error', () => {
+      it('shows the stand-in error screen with Retry outside the live region and no heading line', () => {
+        designationsService.ministriesList.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        render('/search-results.html?type=ministries');
+
+        expect(resultsHeadings()).toEqual(["We couldn't load results"]);
+        expect(liveText()).toEqual(
+          "We couldn't load results Please try again.",
+        );
+        const retry = buttonNamed('Retry');
+        expect(retry.getAttribute('type')).toEqual('button');
+        expect(retry.closest('[aria-live]')).toBeNull();
+        expect(
+          one('svg.give-search__badge').getAttribute('aria-hidden'),
+        ).toEqual('true');
+        expect(all('designation-grid li')).toHaveLength(0);
+      });
+
+      it('Retry asks once more, shows the skeletons and moves focus to the results heading, with no second filter event', () => {
+        const pending = new Subject();
+        designationsService.productSearch
+          .mockReturnValueOnce(Observable.throw(new Error('boom')))
+          .mockReturnValueOnce(pending);
+        render('/search-results.html?type=people&q=smith');
+        expect(filterEvents()).toEqual(1);
+        const address = $location.url();
+
+        buttonNamed('Retry').click();
+        const heading = one('h2.give-search__heading');
+        expect(norm(heading.textContent)).toEqual('Missionaries');
+        expect(document.activeElement).not.toBe(heading);
+
+        $timeout.flush();
+
+        expect(document.activeElement).toBe(heading);
+        expect(designationsService.productSearch).toHaveBeenCalledTimes(2);
+        expect(skeletons()).toHaveLength(8);
+        expect(buttonNamed('Retry')).toBeUndefined();
+        expect($location.url()).toEqual(address);
+        expect(filterEvents()).toEqual(1);
+
+        $rootScope.$apply(() => {
+          pending.next(answer(PEOPLE));
+          pending.complete();
+        });
+
+        expect(skeletons()).toHaveLength(0);
+        expect(all('designation-card')).toHaveLength(1);
+      });
+
+      it('gives focus back to Retry when the retried list fails too', () => {
+        const pending = new Subject();
+        designationsService.productSearch
+          .mockReturnValueOnce(Observable.throw(new Error('boom')))
+          .mockReturnValueOnce(pending);
+        render('/search-results.html?type=people&q=smith');
+
+        buttonNamed('Retry').click();
+        $timeout.flush();
+        expect(document.activeElement).toBe(one('h2.give-search__heading'));
+
+        $rootScope.$apply(() => pending.error(new Error('again')));
+        $timeout.flush();
+
+        expect(resultsHeadings()).toEqual(["We couldn't load results"]);
+        expect(document.activeElement).toBe(buttonNamed('Retry'));
+      });
+
+      it('gives focus back to Retry when the retried list fails at once, in the same digest', () => {
+        designationsService.productSearch.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        render('/search-results.html?type=people&q=smith');
+        const retry = buttonNamed('Retry');
+        retry.focus();
+
+        retry.click();
+        $timeout.flush();
+
+        expect(designationsService.productSearch).toHaveBeenCalledTimes(2);
+        expect(resultsHeadings()).toEqual(["We couldn't load results"]);
+        expect(buttonNamed('Retry')).toBeTruthy();
+        expect(document.activeElement).toBe(buttonNamed('Retry'));
+      });
+
+      it('leaves focus alone when the visitor moved it before the retried list failed', () => {
+        const pending = new Subject();
+        designationsService.productSearch
+          .mockReturnValueOnce(Observable.throw(new Error('boom')))
+          .mockReturnValueOnce(pending);
+        render('/search-results.html?type=people&q=smith');
+
+        buttonNamed('Retry').click();
+        $timeout.flush();
+        const box = one('#give-search-term');
+        box.focus();
+
+        $rootScope.$apply(() => pending.error(new Error('again')));
+        // flush(0) runs any focus move without needing one to exist.
+        $timeout.flush(0);
+
+        expect(document.activeElement).toBe(box);
+      });
+
+      it('gives focus back to Retry only for the list Retry asked for', () => {
+        designationsService.productSearch
+          .mockReturnValueOnce(Observable.throw(new Error('boom')))
+          .mockReturnValueOnce(new Subject());
+        designationsService.ministriesList.mockReturnValue(
+          Observable.throw(new Error('boom')),
+        );
+        render('/search-results.html?type=people&q=smith');
+
+        buttonNamed('Retry').click();
+        $timeout.flush();
+        // A tab click before the retried list answers starts a new list,
+        // and that one fails.
+        all('button[aria-pressed]')
+          .find((b) => norm(b.textContent) === 'Ministries')
+          .click();
+        $timeout.flush(0);
+
+        expect(resultsHeadings()).toEqual(["We couldn't load results"]);
+        expect(document.activeElement).not.toBe(buttonNamed('Retry'));
+      });
+    });
+  });
+
   describe('search answer', () => {
     const ANSWER = { hits: PEOPLE, found: 1032, start: 0, next: 24 };
     let mount, designationsService, analyticsFactory;
@@ -1641,6 +2497,7 @@ describe('searchPage', () => {
         $rootScope.$digest();
         const ctrl = _$componentController_(module.name, {
           $scope: $rootScope.$new(),
+          $element: angular.element('<div></div>'),
         });
         ctrl.$onInit();
         loadFirstBatch(ctrl);
@@ -1808,6 +2665,7 @@ describe('searchPage', () => {
 
       $ctrl = _$componentController_(module.name, {
         $scope: $rootScope.$new(),
+        $element: angular.element('<div></div>'),
       });
     }));
 
@@ -2250,22 +3108,31 @@ describe('searchPage', () => {
       });
 
       it.each([
-        '/search-results.html?type=featured',
-        '/search-results.html?type=featured&q=zzz',
-      ])('B3: shows no switch on Featured with no results at %s', (url) => {
-        page.answerWith([]);
-        const root = page.render(url);
+        [
+          '/search-results.html?type=featured',
+          // A list with no search: the heading alone (EP-2323).
+          'No featured opportunities found',
+        ],
+        [
+          '/search-results.html?type=featured&q=zzz',
+          'No featured opportunities found No results for “zzz.” Check the spelling or try a different search term.',
+        ],
+      ])(
+        'B3: shows no switch on Featured with no results at %s',
+        (url, read) => {
+          page.answerWith([]);
+          const root = page.render(url);
 
-        expectNoSwitch(root);
-        expect(groupHeadings(root)).toEqual([]);
-        expect(all(root, 'designation-grid')).toHaveLength(0);
-        expect(resultsHeadings(root)).toEqual([
-          'Featured Giving Opportunities',
-        ]);
-        expect(liveText(root)).toContain(
-          'Your search did not find any results. Please try again.',
-        );
-      });
+          expectNoSwitch(root);
+          expect(groupHeadings(root)).toEqual([]);
+          expect(all(root, 'designation-grid')).toHaveLength(0);
+          // The No results screen's heading replaces the results heading line.
+          expect(resultsHeadings(root)).toEqual([
+            'No featured opportunities found',
+          ]);
+          expect(liveText(root)).toEqual(read);
+        },
+      );
 
       it('B4: shows no switch while Featured is loading', () => {
         page.search().mockReturnValue(new Subject());
@@ -2282,8 +3149,10 @@ describe('searchPage', () => {
 
         expectNoSwitch(root);
         expect(groupHeadings(root)).toEqual([]);
-        expect(liveText(root)).toContain(
-          'An error occurred while processing your search query. Please try again.',
+        // The error screen's heading replaces the results heading line.
+        expect(resultsHeadings(root)).toEqual(["We couldn't load results"]);
+        expect(liveText(root)).toEqual(
+          "We couldn't load results Please try again.",
         );
       });
 
