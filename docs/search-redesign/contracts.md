@@ -27,14 +27,16 @@ Every list on every tab is made of the same **Card** object (section 2). The ser
 
 ## 1. Index fields (owner: William, T1 and T2)
 
-Added to both CloudSearch domains, cru-search-uat first and then cru-search. Both are `int`, with filter and return turned on.
+No new CloudSearch fields. Both signals use fields the domains already have (Ben deVries, Dec 15).
 
-| Field             | Value                                                                                     | Source                                    |
-| ----------------- | ----------------------------------------------------------------------------------------- | ----------------------------------------- |
-| `has_cover_photo` | `1` if the page has a `coverPhoto`, else `0`                                              | designation page property `coverPhoto`    |
-| `body_length`     | characters in `paragraphText` after HTML is stripped and whitespace trimmed. `0` if empty | designation page property `paragraphText` |
+| Field       | Value                                                                                   | Source                                                    |
+| ----------- | --------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `image_url` | path of the cover photo. Missing if the page has none                                   | designation page property `coverPhoto`                    |
+| `body`      | letter text, already plain text (the indexer strips HTML). Missing if the page has none | designation page property `paragraphText` (indexed today) |
 
-- A page that hasn't been re-indexed yet has **neither field**. Readers must treat "missing" differently from `0` (see section 3).
+- `body` is indexed and returned today. `image_url` is new for designation pages: T2 maps `coverPhoto` to it, and the re-index (T25) fills it.
+- Missing `image_url` means "no photo" once the re-index has run. The release order runs the re-index before the gateway and give-web, so readers can treat missing as no photo.
+- The gateway counts the letter length itself from `body` (trimmed characters). There is no `body_length` field.
 - The existing `has_description` branch is not changed.
 
 ## 2. Card (owner: Tim for display, Tam for building it, T13 and T11)
@@ -217,7 +219,7 @@ Every list shows 48 cards, then a "Load more" button that adds 48 more per click
 - Bad params: `400` with `{"error": {"msg": "...", "code": 400}}`, the same shape as `/search`.
 - Any other failure: a JSON error with a 5xx status.
 
-**`/search` change.** Each hit also carries `has_cover_photo` (`0` or `1`) once the page is re-indexed. It is missing before that, and the serializer already drops nil fields.
+**`/search` change.** Each hit also carries `image_url` when the page has a cover photo (after the re-index). The serializer already drops nil fields, so it is missing otherwise.
 
 **Search hit fields today** (from `SearchHitSerializer`): `id`, `facet`, `designation_type`, `secure`, `designation_number`, `description`, `replacement_designation`, `path`, `organization_id`, `customized`, `default_campaign`, `start_date`, `title`. Nil fields are left out.
 
@@ -233,3 +235,4 @@ Every list shows 48 cards, then a "Load more" button that adds 48 more per click
 | 2026-12-11 | 3       | `productSearch` takes an optional `pagePath` that turns on the ministry `summary`/`photo` join. `size` is cut at 10,000. `has_cover_photo` is read as `1` or `'1'`. `ministriesList` is cached. Default `size` is 48 for Load more (EP-2295); `randomMissionaries` defaults to 48 too | Tam     |
 | 2026-12-15 | 2, 4    | Section 4 is now Load more, not infinite scroll (EP-2295, Dec 10): 48 per batch, a button above the trust section, `on-change` adds `loading` and `failed`, focus moves to the first new card, and the next batch is fetched early. Grid items carry `data-card-key`. EP-2327         | Tam     |
 | 2026-12-15 | 4       | Lists that come in one piece page through `pageOf(list, cursor, size)` (`loadMore/pageOf.js`). EP-2327                                                                                                                                                                                | Tam     |
+| 2026-12-16 | 1, 5    | No new CloudSearch fields. `has_cover_photo` is now `image_url` (the cover photo path) and `body_length` is dropped; the gateway counts `body` itself. Sections 2 and 3 still read `has_cover_photo` and need their owners to switch. EP-2311                                         | William |
