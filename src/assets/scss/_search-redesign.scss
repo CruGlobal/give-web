@@ -8,6 +8,9 @@
   $search-band: #faf9f7;
   $search-pill: #f8cd7f;
 
+  // Gray of the No results line (Joanna's Dec 10 prototype, EP-2323).
+  $search-muted: #666;
+
   max-width: 1240px;
 
   // No bottom padding: the trust band ends the page, so nothing white sits
@@ -280,12 +283,78 @@
     }
   }
 
-  .give-search__status {
-    margin: 0 0 16px;
-  }
-
   .give-search__message {
     margin-bottom: 16px;
+  }
+
+  // No results and error screens (EP-2323), drawn to Joanna's Dec 10
+  // prototype. The wrapper takes no space until one shows, since the
+  // loading line in it is for screen readers only.
+  .give-search__state--on {
+    display: flex;
+    min-height: 352px;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 42px 0;
+    gap: 16px;
+    text-align: center;
+  }
+
+  .give-search__badge {
+    width: 56px;
+    height: 56px;
+    flex: none;
+  }
+
+  .give-search__state-text {
+    display: grid;
+    width: min(100%, 600px);
+    gap: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .give-search__state-title {
+    margin: 0;
+    color: $colorGrayscale-black;
+    font-family: Sora, sans-serif;
+    font-size: 32px;
+    font-weight: 700;
+    line-height: 1.1;
+  }
+
+  .give-search__state-line {
+    margin: 0;
+    color: $search-muted;
+    font-size: 18px;
+    line-height: 1.75;
+  }
+
+  // Browse and Retry. Capitals come from CSS, so the page text stays
+  // sentence case. 16px here plus the wrapper's gap makes the design's 32px.
+  .give-search__state-button {
+    min-height: 44px;
+    padding: 10px 22px;
+    border: 2px solid $colorCru-gold;
+    border-radius: 0;
+    margin-top: 16px;
+    background: $colorCru-gold;
+    color: $colorGrayscale-black;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    line-height: 1.4;
+    text-transform: uppercase;
+
+    &:hover {
+      background: transparent;
+    }
+
+    &:focus-visible {
+      outline: 2px solid $colorGrayscale-black;
+      outline-offset: 2px;
+    }
   }
 
   // Card grid (EP-2326): 1 per row on phones, 2 on tablets, 4 from 1050px.
@@ -666,6 +735,19 @@
     @media (min-width: 768px) {
       padding: 64px 0;
       margin-top: 64px;
+    }
+  }
+
+  // The No results and error screens sit right between the header band and
+  // the trust band, with only their own 42px padding, as in the design
+  // (EP-2323). So the bands drop the space they keep around the results.
+  &.give-search--screen {
+    .give-search__header {
+      margin-bottom: 0;
+    }
+
+    .give-search__bottom {
+      margin-top: 0;
     }
   }
 
