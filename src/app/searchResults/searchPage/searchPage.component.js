@@ -20,7 +20,9 @@ const componentName = 'searchPage';
 // In the design's order. `type` is the value kept in the page address;
 // All Giving Opportunities has none. `label` is the pill, and the rest are
 // the header words for the tab: breadcrumb, title (h1), search box hint and
-// results heading (h2).
+// results heading (h2). `none`, `tip` and `browse` are the tab's No results
+// screen: its heading, the tip after "No results for “term.”" and the Browse
+// button (Joanna's Dec 10 design, EP-2323).
 export const TABS = [
   {
     type: undefined,
@@ -29,6 +31,9 @@ export const TABS = [
     title: 'Search Giving Opportunities',
     hint: 'Search by missionary, ministry, or designation number',
     heading: 'All Giving Opportunities',
+    none: 'No giving opportunities found',
+    tip: 'Check the spelling or try a different name or designation number.',
+    browse: 'Browse giving opportunities',
   },
   {
     type: 'people',
@@ -37,6 +42,9 @@ export const TABS = [
     title: 'Give to Missionaries',
     hint: 'Search missionaries by first or last name',
     heading: 'Missionaries',
+    none: 'No missionaries found',
+    tip: 'Check the spelling or try searching by first or last name only.',
+    browse: 'Browse missionaries',
   },
   {
     type: 'ministries',
@@ -45,6 +53,9 @@ export const TABS = [
     title: 'Give to Ministries',
     hint: 'Search ministries',
     heading: 'Ministries',
+    none: 'No ministries found',
+    tip: 'Check the spelling or try a shorter ministry name.',
+    browse: 'Browse ministries',
   },
   {
     type: 'featured',
@@ -53,9 +64,15 @@ export const TABS = [
     title: 'Give to Featured Opportunities',
     hint: 'Search featured giving opportunities',
     heading: 'Featured Giving Opportunities',
+    none: 'No featured opportunities found',
+    tip: 'Check the spelling or try a different search term.',
+    browse: 'Browse featured opportunities',
   },
 ];
 const TYPES = ['people', 'ministries', 'featured'];
+// Skeleton cards while the first batch of a list loads: two rows on the
+// widest grid (EP-2323).
+const FIRST_SKELETONS = 8;
 // Skeleton cards at the end of the grid while a Load more batch loads: one
 // row on the widest grid.
 const MORE_SKELETONS = 4;
@@ -106,10 +123,20 @@ function sameParams(a, b) {
 
 class SearchPageController {
   /* @ngInject */
-  constructor($scope, $location, $log, designationsService, analyticsFactory) {
+  constructor(
+    $scope,
+    $location,
+    $log,
+    $document,
+    $timeout,
+    designationsService,
+    analyticsFactory,
+  ) {
     this.$scope = $scope;
     this.$location = $location;
     this.$log = $log;
+    this.$document = $document;
+    this.$timeout = $timeout;
     this.designationsService = designationsService;
     this.analyticsFactory = analyticsFactory;
 
@@ -119,6 +146,12 @@ class SearchPageController {
     this.featuredGroupBy = FEATURED_GROUPINGS[0].value;
     this.searchParams = {};
     this.term = '';
+    // The term the current list was searched with. `term` follows the box as
+    // the visitor types; this one changes only with a new search.
+    this.searchedTerm = '';
+    // The first load's skeleton grid has no cards, only placeholders.
+    this.noCards = [];
+    this.firstSkeletons = FIRST_SKELETONS;
     // The page this is mounted on. Back and forward only apply while the
     // address stays on it, and the ministries list is read for it.
     this.pagePath = $location.path();
@@ -136,6 +169,10 @@ class SearchPageController {
     this.analyticsFactory.pageLoaded();
   }
 
+  $onDestroy() {
+    this.$timeout.cancel(this.focusTimer);
+  }
+
   setParams(params) {
     this.searchParams = params;
     // The header follows the tab.
@@ -144,6 +181,7 @@ class SearchPageController {
     this.term =
       params.keyword ||
       [params.first_name, params.last_name].filter(Boolean).join(' ');
+    this.searchedTerm = this.term;
   }
 
   isCurrent(tab) {
@@ -156,9 +194,30 @@ class SearchPageController {
   }
 
   // The results heading shows on every tab except Missionaries with no
-  // query, where the intro text sits instead.
+  // query, where the intro text sits instead. The No results and error
+  // screens bring their own heading, so it hides behind them.
   showHeading() {
+    if (this.showScreen()) {
+      return false;
+    }
     return this.searchParams.type !== 'people' || this.hasQuery();
+  }
+
+  // The No results or error screen is up (EP-2323). It takes the place of
+  // the heading and the cards, and the page drops the space around it so it
+  // sits right between the header band and the trust band, as in the design.
+  showScreen() {
+    return this.isEmpty() || Boolean(this.searchError);
+  }
+
+  // The list answered with no cards: the No results screen (EP-2323).
+  isEmpty() {
+    return (
+      !this.loading &&
+      !this.searchError &&
+      Array.isArray(this.results) &&
+      this.results.length === 0
+    );
   }
 
   // "N results" shows only once a search has answered with hits. Never while
@@ -208,6 +267,43 @@ class SearchPageController {
     this.runSearch();
   }
 
+  // The No results screen's Browse button: clear the search and show this
+  // tab's normal list, as a tab click does, then put the visitor back in the
+  // search box to try again (Joanna's prototype).
+  browse() {
+    this.selectTab(this.searchParams.type);
+    this.focusLater(() => this.$document[0].getElementById('give-search-term'));
+  }
+
+  // The error screen's Retry button: ask for the same list again. Focus goes
+  // to the results heading, since the button goes away while it loads.
+  retry() {
+    this.startList();
+    this.retrying = true;
+    this.focusLater(() =>
+      this.$document[0].querySelector('.give-search__heading'),
+    );
+  }
+
+  // The retried list failed again, so the heading that took focus is gone.
+  // Give focus back to Retry, unless the visitor has moved it elsewhere.
+  refocusRetry() {
+    this.focusLater(() => {
+      const page = this.$document[0];
+      const active = page.activeElement;
+      return !active || active === page.body
+        ? page.querySelector('.give-search__state-button')
+        : null;
+    });
+  }
+
+  // Moves focus once the change is drawn. `find` runs then, so it sees the
+  // new page.
+  focusLater(find) {
+    this.$timeout.cancel(this.focusTimer);
+    this.focusTimer = this.$timeout(() => find()?.focus(), 0, false);
+  }
+
   // Keep the tab and term in the address, so back, forward and shared links
   // work. Null values are dropped, which also clears old fName and lName.
   updateLocation() {
@@ -232,11 +328,22 @@ class SearchPageController {
     this.runSearch();
   }
 
+  // A new search, tab or address: start the list over, and count a search
+  // on a tab as a filter.
+  runSearch() {
+    this.startList();
+    if (this.listMode === 'search' && this.searchParams.type) {
+      this.analyticsFactory.setEvent('search filter');
+    }
+  }
+
   // Starts the list over for the current params. <load-more> then asks for
   // its batches through loadPage and reports them through onList, and it
   // drops any answer for the old list (EP-2327).
-  runSearch() {
+  startList() {
     this.searchError = false;
+    // Set by Retry for its own list only.
+    this.retrying = false;
     this.results = null;
     // Total hits for the current search, for the count. Null when no search
     // has answered (ministries list, intro text, loading or error).
@@ -255,10 +362,6 @@ class SearchPageController {
     this.loading = this.listMode !== null;
     // A new key tells <load-more> to start over.
     this.resetKey = (this.resetKey || 0) + 1;
-
-    if (this.listMode === 'search' && type) {
-      this.analyticsFactory.setEvent('search filter');
-    }
   }
 
   // All and Ministries can show ministries, which take their summary and
@@ -303,9 +406,9 @@ class SearchPageController {
   }
 
   // What <load-more> reports: every card so far, the total, and whether a
-  // batch is out or failed. The first batch keeps today's loading line and
-  // error message; a later one shows skeletons, and its failure is handled
-  // by <load-more>.
+  // batch is out or failed. The first batch shows the skeleton grid while it
+  // loads and the error screen if it fails (EP-2323); a later one shows a
+  // row of skeletons, and its failure is handled by <load-more>.
   onList(cards, found, loading, failed) {
     if (!cards.length && loading) {
       this.results = null;
@@ -317,8 +420,13 @@ class SearchPageController {
       this.found = null;
       this.searchError = true;
       this.loading = false;
+      if (this.retrying) {
+        this.retrying = false;
+        this.refocusRetry();
+      }
       return;
     }
+    this.retrying = false;
     this.results = cards;
     // The count is only for searches, as before.
     this.found = this.listMode === 'search' ? found : null;

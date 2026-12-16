@@ -1,4 +1,8 @@
-<div class="give-search">
+<!-- give-search--screen: the No results or error screen is up (EP-2323). -->
+<div
+  class="give-search"
+  ng-class="{ 'give-search--screen': $ctrl.showScreen() }"
+>
   <!-- Shared header (EP-2321). Its words follow the current tab. -->
   <div class="give-search__header">
     <nav
@@ -78,9 +82,12 @@
 
   <!-- Results area. -->
   <div class="give-search__results">
-    <!-- The count is a sibling of the heading, so the heading reads only the tab. -->
+    <!-- The count is a sibling of the heading, so the heading reads only the tab.
+         tabindex lets Retry move focus here while the list reloads. -->
     <div class="give-search__heading-row" ng-if="$ctrl.showHeading()">
-      <h2 class="give-search__heading">{{ $ctrl.tab.heading | translate }}</h2>
+      <h2 class="give-search__heading" tabindex="-1">
+        {{ $ctrl.tab.heading | translate }}
+      </h2>
       <p class="give-search__count" ng-if="$ctrl.showCount()">
         {{ $ctrl.found | number }}
         <span ng-if="$ctrl.found === 1" translate>result</span>
@@ -105,31 +112,72 @@
       </div>
     </div>
 
-    <!-- Screen readers hear these short lines as they change, never the list. -->
-    <div class="give-search__live" aria-live="polite">
-      <p ng-if="$ctrl.loading" class="give-search__status" translate>
-        Loading results…
-      </p>
-
-      <div
-        ng-if="!$ctrl.loading && $ctrl.results && !$ctrl.results.length"
-        class="give-search__message"
+    <!-- Loading, No results and error (EP-2323), drawn to Joanna's Dec 10
+         design. The live region stays in the page, so screen readers hear
+         each change, and it holds only short lines: never the list, the
+         badge or a button. -->
+    <div
+      class="give-search__state"
+      ng-class="{ 'give-search__state--on': $ctrl.showScreen() }"
+    >
+      <svg
+        class="give-search__badge"
+        ng-if="$ctrl.showScreen()"
+        viewBox="0 0 56 56"
+        aria-hidden="true"
+        focusable="false"
       >
-        <p translate>Your search did not find any results. Please try again.</p>
-        <p translate>
-          If you are uncertain of the exact spelling, enter the first few
-          letters and avoid searching by nicknames. If you still cannot find a
-          staff member you are looking for, you can call 1-888-278-7233 for
-          assistance.
-        </p>
+        <circle cx="28" cy="28" r="28" fill="#fffdf2" />
+        <path
+          fill="#000"
+          d="M33.1527 31.0943H32.0686L31.6844 30.7238C33.0292 29.1595 33.8388 27.1286 33.8388 24.9194C33.8388 19.9931 29.8456 16 24.9194 16C19.9931 16 16 19.9931 16 24.9194C16 29.8456 19.9931 33.8388 24.9194 33.8388C27.1286 33.8388 29.1595 33.0292 30.7238 31.6844L31.0943 32.0686V33.1527L37.9554 40L40 37.9554L33.1527 31.0943ZM24.9194 31.0943C21.5026 31.0943 18.7444 28.3362 18.7444 24.9194C18.7444 21.5026 21.5026 18.7444 24.9194 18.7444C28.3362 18.7444 31.0943 21.5026 31.0943 24.9194C31.0943 28.3362 28.3362 31.0943 24.9194 31.0943Z"
+        />
+      </svg>
+
+      <div class="give-search__live" aria-live="polite">
+        <!-- The skeleton cards are hidden from screen readers, so this says
+             it instead. -->
+        <p ng-if="$ctrl.loading" class="sr-only" translate>Loading results…</p>
+
+        <div ng-if="$ctrl.isEmpty()" class="give-search__state-text">
+          <h2 class="give-search__state-title">
+            {{ $ctrl.tab.none | translate }}
+          </h2>
+          <!-- Only after a search. An empty list with no search shows the
+               heading alone. -->
+          <p class="give-search__state-line" ng-if="$ctrl.hasQuery()">
+            {{ 'No results for' | translate }} “{{ $ctrl.searchedTerm }}.”
+            <span>{{ $ctrl.tab.tip | translate }}</span>
+          </p>
+        </div>
+
+        <!-- Stand-in words until Joanna's Dec 14 error design is in hand
+             (Figma frame 484-193, EP-2295). -->
+        <div ng-if="$ctrl.searchError" class="give-search__state-text">
+          <h2 class="give-search__state-title" translate>
+            We couldn't load results
+          </h2>
+          <p class="give-search__state-line" translate>Please try again.</p>
+        </div>
       </div>
 
-      <div ng-if="$ctrl.searchError" class="give-search__message">
-        <p translate>
-          An error occurred while processing your search query. Please try
-          again.
-        </p>
-      </div>
+      <!-- Capitals come from CSS, so the page text stays sentence case. -->
+      <button
+        type="button"
+        class="give-search__state-button"
+        ng-if="$ctrl.isEmpty() && $ctrl.hasQuery()"
+        ng-click="$ctrl.browse()"
+      >
+        {{ $ctrl.tab.browse | translate }}
+      </button>
+      <button
+        type="button"
+        class="give-search__state-button"
+        ng-if="$ctrl.searchError"
+        ng-click="$ctrl.retry()"
+      >
+        {{ 'RETRY' | translate }}
+      </button>
     </div>
 
     <div
@@ -150,6 +198,13 @@
       class="give-search__found"
       aria-busy="{{ $ctrl.loading ? 'true' : 'false' }}"
     >
+      <!-- First load: gray cards in the grid until the first batch comes
+           (EP-2323). -->
+      <designation-grid
+        ng-if="$ctrl.loading"
+        cards="$ctrl.noCards"
+        skeleton-count="$ctrl.firstSkeletons"
+      ></designation-grid>
       <!-- Labels only on All, where card types are mixed. -->
       <designation-grid
         ng-if="$ctrl.results.length && !$ctrl.isFeatured()"
