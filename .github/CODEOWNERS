@@ -16,8 +16,18 @@
 # Money invariant tests are written and changed by people; agents may not edit them
 /src/money-invariants/                                  @CruGlobal/digital-products-and-services
 
-# Login
-/src/common/services/session/session.service*           @CruGlobal/digital-products-and-services
+# Sign-in
+/src/common/services/session/                           @CruGlobal/digital-products-and-services
+/src/common/lib/oktaSignInWidgetHelper/                 @CruGlobal/digital-products-and-services
+/src/app/oktaAuthCallback/                              @CruGlobal/digital-products-and-services
+/src/common/components/signInForm/                      @CruGlobal/digital-products-and-services
+/src/common/components/signUpModal/                     @CruGlobal/digital-products-and-services
+/src/common/components/resetPasswordModal/              @CruGlobal/digital-products-and-services
+
+# Dependencies and build images
+/package.json                                           @CruGlobal/digital-products-and-services
+/yarn.lock                                              @CruGlobal/digital-products-and-services
+**/Dockerfile*                                          @CruGlobal/digital-products-and-services
 
 # Guardrail files
 /.github/                                               @CruGlobal/digital-products-and-services
