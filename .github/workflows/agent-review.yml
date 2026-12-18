@@ -15,7 +15,7 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'agent-review') &&
       (github.event.action != 'labeled' || github.event.label.name == 'agent-review') &&
       github.event.pull_request.head.repo.full_name == github.repository
-    uses: CruGlobal/agent-review/.github/workflows/review.yml@main
+    uses: CruGlobal/agent-review/.github/workflows/review.yml@78bea9843bd54a2590bf2333bc55d86632facf16 # 1.1.10
     with:
       mode: auto
       rollout_mode: advisory

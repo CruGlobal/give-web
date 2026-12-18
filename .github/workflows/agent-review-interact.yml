@@ -14,7 +14,7 @@ jobs:
       actions: write
       contents: write
       pull-requests: write
-    uses: CruGlobal/agent-review/.github/workflows/interact.yml@main
+    uses: CruGlobal/agent-review/.github/workflows/interact.yml@78bea9843bd54a2590bf2333bc55d86632facf16 # 1.1.10
     with:
       comment_id: ${{ github.event.comment.id }}
       pr_number: ${{ github.event.issue.number }}
