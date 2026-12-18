@@ -15,7 +15,7 @@ jobs:
       contents: read
       pull-requests: write
       issues: write
-    uses: CruGlobal/.github/.github/workflows/pr-guard.yml@v2
+    uses: CruGlobal/.github/.github/workflows/pr-guard.yml@c6f4fef551620617f379c3255e4ff26d7a4c6cce # v2.28.0
     with:
       workflow-ref: v2
       require-spec: false
