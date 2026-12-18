@@ -42,11 +42,12 @@ AngularJS 1.8 components (plain JS, `ng-app` per component) embedded in AEM page
 
 ## One-way-door paths
 
-A mistake here moves money, touches card or bank data, or breaks sign-in. Work that touches these uses the stricter setup in `.claude/skills/implement/SKILL.md`, and a person from the code owners must approve the PR. pr-guard sets the one-way-door label from `.github/CODEOWNERS`, so this list must match it.
+A mistake here moves money, touches card or bank data, breaks sign-in, or changes what code CI and the build run. Work that touches these uses the stricter setup in `.claude/skills/implement/SKILL.md`, and a person from the code owners must approve the PR. pr-guard sets the one-way-door label from `.github/CODEOWNERS`, so this list must match it.
 
 - TSYS, cards and bank accounts: `src/common/services/api/tsys.service*`, `src/common/components/paymentMethods/creditCardForm/`, `src/common/components/paymentMethods/bankAccountForm/`, `src/common/directives/creditCard*`, `src/app/checkout/step-2/existingPaymentMethods/`
 - Fee math and the charge payload: `src/common/components/paymentMethods/coverFees/`, `src/app/productConfig/productConfigForm/`, `src/common/services/api/order.service*`
-- Sign-in: `src/common/services/session/session.service*`
+- Sign-in: `src/common/services/session/`, `src/common/lib/oktaSignInWidgetHelper/`, `src/app/oktaAuthCallback/`, `src/common/components/signInForm/`, `src/common/components/signUpModal/`, `src/common/components/resetPasswordModal/`
+- Dependencies and build images: `package.json`, `yarn.lock`, any `Dockerfile`
 - Money invariant tests: `src/money-invariants/`. These property tests are human-owned. Agents run them but never edit them; if one fails, fix the app code or ask the developer.
 - Guardrail files: `.github/`, `.husky/`, `.claude/`, `CLAUDE.md`, `AGENTS.md`, `.gitleaks.toml`, `eslint.config.*`, `.eslintrc*`
 

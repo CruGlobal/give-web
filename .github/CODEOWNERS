@@ -2,29 +2,39 @@
 # pr-guard also labels PRs one-way-door from these paths; keep the list in CLAUDE.md in sync.
 
 # TSYS, cards and bank accounts
-/src/common/services/api/tsys.service*                  @CruGlobal/digital-products-and-services
-/src/common/components/paymentMethods/creditCardForm/   @CruGlobal/digital-products-and-services
-/src/common/components/paymentMethods/bankAccountForm/  @CruGlobal/digital-products-and-services
-/src/common/directives/creditCard*                      @CruGlobal/digital-products-and-services
-/src/app/checkout/step-2/existingPaymentMethods/        @CruGlobal/digital-products-and-services
+/src/common/services/api/tsys.service*                  @CruGlobal/give-maintainers
+/src/common/components/paymentMethods/creditCardForm/   @CruGlobal/give-maintainers
+/src/common/components/paymentMethods/bankAccountForm/  @CruGlobal/give-maintainers
+/src/common/directives/creditCard*                      @CruGlobal/give-maintainers
+/src/app/checkout/step-2/existingPaymentMethods/        @CruGlobal/give-maintainers
 
 # Fee math and the charge payload
-/src/common/components/paymentMethods/coverFees/        @CruGlobal/digital-products-and-services
-/src/app/productConfig/productConfigForm/               @CruGlobal/digital-products-and-services
-/src/common/services/api/order.service*                 @CruGlobal/digital-products-and-services
+/src/common/components/paymentMethods/coverFees/        @CruGlobal/give-maintainers
+/src/app/productConfig/productConfigForm/               @CruGlobal/give-maintainers
+/src/common/services/api/order.service*                 @CruGlobal/give-maintainers
 
 # Money invariant tests are written and changed by people; agents may not edit them
-/src/money-invariants/                                  @CruGlobal/digital-products-and-services
+/src/money-invariants/                                  @CruGlobal/give-maintainers
 
-# Login
-/src/common/services/session/session.service*           @CruGlobal/digital-products-and-services
+# Sign-in
+/src/common/services/session/                           @CruGlobal/give-maintainers
+/src/common/lib/oktaSignInWidgetHelper/                 @CruGlobal/give-maintainers
+/src/app/oktaAuthCallback/                              @CruGlobal/give-maintainers
+/src/common/components/signInForm/                      @CruGlobal/give-maintainers
+/src/common/components/signUpModal/                     @CruGlobal/give-maintainers
+/src/common/components/resetPasswordModal/              @CruGlobal/give-maintainers
+
+# Dependencies and build images
+/package.json                                           @CruGlobal/give-maintainers
+/yarn.lock                                              @CruGlobal/give-maintainers
+**/Dockerfile*                                          @CruGlobal/give-maintainers
 
 # Guardrail files
-/.github/                                               @CruGlobal/digital-products-and-services
-/.husky/                                                @CruGlobal/digital-products-and-services
-/.claude/                                               @CruGlobal/digital-products-and-services
-**/CLAUDE.md                                            @CruGlobal/digital-products-and-services
-**/AGENTS.md                                            @CruGlobal/digital-products-and-services
-/.gitleaks.toml                                         @CruGlobal/digital-products-and-services
-/eslint.config.*                                        @CruGlobal/digital-products-and-services
-/.eslintrc*                                             @CruGlobal/digital-products-and-services
+/.github/                                               @CruGlobal/give-maintainers
+/.husky/                                                @CruGlobal/give-maintainers
+/.claude/                                               @CruGlobal/give-maintainers
+**/CLAUDE.md                                            @CruGlobal/give-maintainers
+**/AGENTS.md                                            @CruGlobal/give-maintainers
+/.gitleaks.toml                                         @CruGlobal/give-maintainers
+/eslint.config.*                                        @CruGlobal/give-maintainers
+/.eslintrc*                                             @CruGlobal/give-maintainers

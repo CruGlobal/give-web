@@ -13,9 +13,9 @@ on:
         required: true
         default: 'false'
 
+# Read-only by default; only the deploy job gets the AWS sign-in token.
 permissions:
-  id-token: write
-  contents: write
+  contents: read
 
 jobs:
   lint:
@@ -94,6 +94,9 @@ jobs:
     environment:
       name: ${{ (github.ref == 'refs/heads/master' && 'production') || 'staging' }}
     needs: [lint, test]
+    permissions:
+      contents: read
+      id-token: write
     if: (github.event_name == 'push' && (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/staging')) || (github.event_name == 'workflow_dispatch' && github.event.inputs.auto-deploy == 'true')
     steps:
       - uses: actions/checkout@v7
